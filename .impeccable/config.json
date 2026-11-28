@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-11-28T17:32:19.717Z",
+        "reason": "User pinned the standard neutral dashboard look (Inter, black/white) on 28/11/2026"
+      }
+    ]
+  }
+}
