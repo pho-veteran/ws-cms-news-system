@@ -3,9 +3,10 @@
  * Newsroom shell regressions (EPIC #61, Phase 2). Run through WP-CLI:
  * wp eval-file tools/tests/admin-shell-regression.php
  *
- * Builds the real admin menu for PV, BTV and QTV, checks the status sub-menu order and
- * counts, the route decisions, and requests blocked screens over HTTP with each role's
- * auth cookie. All fixtures are removed on exit.
+ * Requests wp-admin over HTTP with each role's auth cookie (PGDS_PREVIEW_ORIGIN_URL, set
+ * on the wpcli service), reads the rendered sidebar, and checks the menu per role, the
+ * status sub-menu order and counts, the route decisions and the blocked screens. All
+ * fixtures are removed on exit.
  */
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -41,48 +42,98 @@ $create_user = static function ( $role ) use ( &$users ) {
 	return $id;
 };
 
+$origin = getenv( 'PGDS_PREVIEW_ORIGIN_URL' ) ? rtrim( (string) getenv( 'PGDS_PREVIEW_ORIGIN_URL' ), '/' ) : '';
+$host   = (string) wp_parse_url( home_url(), PHP_URL_HOST ) . ( wp_parse_url( home_url(), PHP_URL_PORT ) ? ':' . wp_parse_url( home_url(), PHP_URL_PORT ) : '' );
+
 /**
- * Build the admin menu the way wp-admin does for the current user.
+ * GET a wp-admin path as a user, without following redirects.
  *
- * @return array{0:array,1:array}
+ * @return array|WP_Error
  */
-$build_menu = static function () {
-	global $menu, $submenu, $_wp_menu_nopriv, $_wp_submenu_nopriv, $_registered_pages, $_parent_pages, $admin_page_hooks, $_wp_real_parent_file, $pagenow, $plugin_page, $typenow;
-	$menu                 = array();
-	$submenu              = array();
-	$_wp_menu_nopriv      = array();
-	$_wp_submenu_nopriv   = array();
-	$_registered_pages    = array();
-	$_parent_pages        = array();
-	$admin_page_hooks     = array();
-	$_wp_real_parent_file = array();
-	$pagenow              = 'index.php';
-	$plugin_page          = null;
-	$typenow              = '';
-	require ABSPATH . 'wp-admin/menu.php';
-	return array( $menu, $submenu );
+$request = static function ( $user_id, $path ) use ( $origin, $host ) {
+	$expire  = time() + HOUR_IN_SECONDS;
+	$cookies = array(
+		AUTH_COOKIE      => wp_generate_auth_cookie( $user_id, $expire, 'auth' ),
+		LOGGED_IN_COOKIE => wp_generate_auth_cookie( $user_id, $expire, 'logged_in' ),
+	);
+	$header  = implode( '; ', array_map( static fn( $name, $value ) => $name . '=' . rawurlencode( $value ), array_keys( $cookies ), $cookies ) );
+	return wp_remote_get(
+		$origin . '/wp-admin/' . $path,
+		array(
+			'headers'     => array(
+				'Host'   => $host,
+				'Cookie' => $header,
+			),
+			'redirection' => 0,
+			'timeout'     => 30,
+		)
+	);
 };
 
-$slugs = static function ( array $menu ) {
-	$result = array();
-	foreach ( $menu as $item ) {
-		if ( false !== strpos( (string) ( $item[4] ?? '' ), 'wp-menu-separator' ) ) {
+/**
+ * Parse the rendered sidebar: top-level slugs, the "Bài viết" parent label and its status entries.
+ *
+ * @return array{slugs:string[],articles_label:string,tabs:array<string,int>}
+ */
+$read_menu = static function ( $html ) {
+	$result = array(
+		'slugs'          => array(),
+		'articles_label' => '',
+		'tabs'           => array(),
+	);
+	if ( '' === $html ) {
+		return $result;
+	}
+	$dom      = new DOMDocument();
+	$previous = libxml_use_internal_errors( true );
+	$dom->loadHTML( '<?xml encoding="utf-8"?>' . $html );
+	libxml_clear_errors();
+	libxml_use_internal_errors( $previous );
+	$xpath = new DOMXPath( $dom );
+
+	$slug_of = static function ( $href ) {
+		$href = preg_replace( '#^.*/wp-admin/#', '', html_entity_decode( (string) $href ) );
+		return 0 === strpos( $href, 'admin.php?page=' ) ? substr( $href, strlen( 'admin.php?page=' ) ) : $href;
+	};
+
+	foreach ( $xpath->query( '//ul[@id="adminmenu"]/li[contains(concat(" ", normalize-space(@class), " "), " menu-top ")]' ) as $item ) {
+		$link = $xpath->query( './a', $item )->item( 0 );
+		if ( ! $link ) {
 			continue;
 		}
-		$result[] = $item[2];
+		$slug               = $slug_of( $link->getAttribute( 'href' ) );
+		$result['slugs'][]  = $slug;
+		if ( 'pgds-articles' === $slug ) {
+			$name                     = $xpath->query( './/div[contains(@class,"wp-menu-name")]', $link )->item( 0 );
+			$result['articles_label'] = $name ? trim( $name->textContent ) : '';
+			foreach ( $xpath->query( './ul[contains(@class,"wp-submenu")]/li/a', $item ) as $entry ) {
+				$entry_slug = $slug_of( $entry->getAttribute( 'href' ) );
+				if ( 0 !== strpos( $entry_slug, 'pgds-articles&status=' ) ) {
+					continue;
+				}
+				$count = $xpath->query( './/span[contains(@class,"pgds-nav-count")]', $entry )->item( 0 );
+				$result['tabs'][ substr( $entry_slug, strlen( 'pgds-articles&status=' ) ) ] = $count ? (int) preg_replace( '/\D+/', '', $count->textContent ) : -1;
+			}
+		}
 	}
+
 	return $result;
 };
 
 try {
-	require_once ABSPATH . 'wp-admin/includes/admin.php';
-	if ( ! defined( 'WP_ADMIN' ) ) {
-		define( 'WP_ADMIN', true );
+	if ( '' === $origin ) {
+		throw new RuntimeException( 'PGDS_PREVIEW_ORIGIN_URL is required: run this test from the wpcli service.' );
 	}
 
 	$reporter = $create_user( 'pgds_reporter' );
 	$editor   = $create_user( 'editor' );
-	$admins   = get_users( array( 'role' => 'administrator', 'number' => 1, 'fields' => 'ids' ) );
+	$admins   = get_users(
+		array(
+			'role'   => 'administrator',
+			'number' => 1,
+			'fields' => 'ids',
+		)
+	);
 	$admin    = (int) $admins[0];
 	$term_id  = (int) pgds_category_term( 'tin-phat-su' )->term_id;
 	foreach ( array( 'draft', 'pending', 'publish' ) as $status ) {
@@ -101,8 +152,8 @@ try {
 		);
 	}
 
-	/* Menus per role (plan section 5). */
-	$expected = array(
+	/* Menus per role (plan section 5), read from the rendered sidebar. */
+	$expected      = array(
 		'pv'  => array( 'pgds-newsroom', 'pgds-articles', 'profile.php' ),
 		'btv' => array( 'pgds-newsroom', 'pgds-articles', 'edit-comments.php', 'edit.php?post_type=pgds_teaching', 'profile.php' ),
 	);
@@ -112,35 +163,27 @@ try {
 		'qtv' => $admin,
 	);
 	foreach ( $users_by_role as $role => $user_id ) {
-		wp_set_current_user( $user_id );
-		list( $menu_items, $submenu_items ) = $build_menu();
-		$menu_slugs = $slugs( $menu_items );
+		$response = $request( $user_id, 'admin.php?page=pgds-newsroom' );
+		$code     = is_wp_error( $response ) ? 0 : (int) wp_remote_retrieve_response_code( $response );
+		$assert( 200 === $code, strtoupper( $role ) . ' opens Tòa soạn (HTTP ' . $code . ')' );
+		$parsed     = $read_menu( is_wp_error( $response ) ? '' : (string) wp_remote_retrieve_body( $response ) );
+		$menu_slugs = $parsed['slugs'];
 
 		if ( isset( $expected[ $role ] ) ) {
 			$assert( $expected[ $role ] === $menu_slugs, strtoupper( $role ) . ' menu is exactly ' . implode( ', ', $expected[ $role ] ) . ' (got ' . implode( ', ', $menu_slugs ) . ')' );
 		} else {
-			$assert( array( 'pgds-newsroom', 'pgds-articles', 'edit-comments.php', 'edit.php?post_type=pgds_teaching', 'pgds-members', 'profile.php', 'index.php' ) === array_slice( $menu_slugs, 0, 7 ), 'QTV menu starts with the newsroom items, then Kỹ thuật (wp-admin)' );
+			$assert( array( 'pgds-newsroom', 'pgds-articles', 'edit-comments.php', 'edit.php?post_type=pgds_teaching', 'pgds-members', 'profile.php', 'index.php' ) === array_slice( $menu_slugs, 0, 7 ), 'QTV menu starts with the newsroom items, then Kỹ thuật (wp-admin) (got ' . implode( ', ', $menu_slugs ) . ')' );
 			foreach ( array( 'upload.php', 'themes.php', 'plugins.php', 'users.php', 'tools.php', 'options-general.php' ) as $native ) {
 				$assert( in_array( $native, $menu_slugs, true ), 'QTV keeps the native ' . $native . ' screen' );
 			}
 		}
-		$assert( ! in_array( 'edit.php', $menu_slugs, true ) && ! array_filter( $menu_items, static fn( $item ) => 0 === strpos( (string) ( $item[5] ?? '' ), 'menu-posts-' ) ), strtoupper( $role ) . ' menu has no native Posts menu or surface menus' );
+		$assert( ! in_array( 'edit.php', $menu_slugs, true ) && ! preg_grep( '/^edit\.php\?post_type=post/', $menu_slugs ), strtoupper( $role ) . ' menu has no native Posts menu or surface menus' );
+		$assert( 'Bài viết' === $parsed['articles_label'], strtoupper( $role ) . ': the "Bài viết" parent carries no count (D10, got "' . $parsed['articles_label'] . '")' );
+		$assert( pgds_status_tabs( $role ) === array_keys( $parsed['tabs'] ), strtoupper( $role ) . ' status sub-menu follows the fixed workflow order (got ' . implode( ', ', array_keys( $parsed['tabs'] ) ) . ')' );
 
-		$articles = array_values( array_filter( $menu_items, static fn( $item ) => 'pgds-articles' === $item[2] ) )[0] ?? array();
-		$assert( $articles && 'Bài viết' === $articles[0], strtoupper( $role ) . ': the "Bài viết" parent carries no count (D10)' );
-
-		$tabs    = array();
-		$counts  = array();
-		foreach ( $submenu_items['pgds-articles'] ?? array() as $entry ) {
-			if ( 0 === strpos( $entry[2], 'pgds-articles&status=' ) ) {
-				$tabs[] = substr( $entry[2], strlen( 'pgds-articles&status=' ) );
-				$counts[ end( $tabs ) ] = preg_match( '/pgds-nav-count">([\d.,]+)</', $entry[0], $match ) ? (int) str_replace( array( '.', ',' ), '', $match[1] ) : -1;
-			}
-		}
-		$assert( pgds_status_tabs( $role ) === $tabs, strtoupper( $role ) . ' status sub-menu follows the fixed workflow order' );
-		$real = pgds_article_status_counts( $user_id );
+		$real         = pgds_article_status_counts( $user_id );
 		$match_counts = true;
-		foreach ( $tabs as $tab ) {
+		foreach ( $parsed['tabs'] as $tab => $shown ) {
 			$query = new WP_Query(
 				array_merge(
 					pgds_article_status_query_args( $tab ),
@@ -152,14 +195,15 @@ try {
 					)
 				)
 			);
-			if ( $counts[ $tab ] !== $real[ $tab ] || (int) $query->found_posts !== $real[ $tab ] ) {
+			if ( $shown !== $real[ $tab ] || (int) $query->found_posts !== $real[ $tab ] ) {
 				$match_counts = false;
-				WP_CLI::log( sprintf( '  %s/%s: menu %d, counts %d, query %d', $role, $tab, $counts[ $tab ], $real[ $tab ], $query->found_posts ) );
+				WP_CLI::log( sprintf( '  %s/%s: menu %d, counts %d, query %d', $role, $tab, $shown, $real[ $tab ], $query->found_posts ) );
 			}
 		}
 		$assert( $match_counts, strtoupper( $role ) . ' sub-menu counts match the rows of each status query' );
 	}
-	$assert( 1 === pgds_article_status_counts( $reporter )['draft'] && 1 === pgds_article_status_counts( $reporter )['pending'] && 1 === pgds_article_status_counts( $reporter )['publish'], 'PV counts only their own articles' );
+	$reporter_counts = pgds_article_status_counts( $reporter );
+	$assert( 1 === $reporter_counts['draft'] && 1 === $reporter_counts['pending'] && 1 === $reporter_counts['publish'], 'PV counts only their own articles' );
 
 	/* Route decisions. */
 	$cases = array(
@@ -197,52 +241,27 @@ try {
 	}
 
 	/* Over HTTP with real auth cookies: blocked URLs answer 403 or redirect. */
-	$origin = getenv( 'PGDS_PREVIEW_ORIGIN_URL' ) ? rtrim( (string) getenv( 'PGDS_PREVIEW_ORIGIN_URL' ), '/' ) : '';
-	if ( $origin ) {
-		$host    = (string) wp_parse_url( home_url(), PHP_URL_HOST ) . ( wp_parse_url( home_url(), PHP_URL_PORT ) ? ':' . wp_parse_url( home_url(), PHP_URL_PORT ) : '' );
-		$request = static function ( $user_id, $path ) use ( $origin, $host ) {
-			$expire  = time() + HOUR_IN_SECONDS;
-			$cookies = array(
-				AUTH_COOKIE      => wp_generate_auth_cookie( $user_id, $expire, 'auth' ),
-				LOGGED_IN_COOKIE => wp_generate_auth_cookie( $user_id, $expire, 'logged_in' ),
-			);
-			$header  = implode( '; ', array_map( static fn( $name, $value ) => $name . '=' . rawurlencode( $value ), array_keys( $cookies ), $cookies ) );
-			return wp_remote_get(
-				$origin . '/wp-admin/' . $path,
-				array(
-					'headers'     => array(
-						'Host'   => $host,
-						'Cookie' => $header,
-					),
-					'redirection' => 0,
-					'timeout'     => 20,
-				)
-			);
-		};
-		foreach ( array(
-			array( $reporter, 'upload.php', 403, '' ),
-			array( $editor, 'plugins.php', 403, '' ),
-			array( $editor, 'options-general.php', 403, '' ),
-			array( $editor, 'edit.php?post_type=page', 403, '' ),
-			array( $reporter, 'index.php', 302, 'page=pgds-newsroom' ),
-			array( $editor, 'edit.php?post_type=post', 302, 'page=pgds-articles' ),
-			array( $reporter, 'admin.php?page=pgds-articles', 200, '' ),
-			array( $admin, 'plugins.php', 200, '' ),
-		) as $case ) {
-			list( $user_id, $path, $status, $needle ) = $case;
-			$response = $request( $user_id, $path );
-			$code     = is_wp_error( $response ) ? 0 : (int) wp_remote_retrieve_response_code( $response );
-			$location = is_wp_error( $response ) ? '' : (string) wp_remote_retrieve_header( $response, 'location' );
-			$assert( $status === $code && ( '' === $needle || str_contains( $location, $needle ) ), sprintf( 'HTTP %s as %s → %d (got %d %s)', $path, pgds_user_workflow_role( $user_id ), $status, $code, $location ) );
-		}
-		$response = $request( $reporter, 'admin.php?page=pgds-newsroom' );
-		$html     = is_wp_error( $response ) ? '' : wp_remote_retrieve_body( $response );
-		$assert( str_contains( $html, 'class="pgds-topbar"' ) && str_contains( $html, 'aria-controls="adminmenuwrap"' ) && str_contains( $html, 'aria-expanded="false"' ), 'the topbar renders with a drawer button carrying aria-controls and aria-expanded' );
-		$assert( str_contains( $html, 'pgds-bell' ) && str_contains( $html, 'Viết bài' ), 'the topbar has the bell link and the "Viết bài" button' );
-		$assert( ! str_contains( $html, 'update-nag' ), 'PV sees no update nag' );
-	} else {
-		WP_CLI::log( 'SKIP: HTTP checks need PGDS_PREVIEW_ORIGIN_URL.' );
+	foreach ( array(
+		array( $reporter, 'upload.php', 403, '' ),
+		array( $editor, 'plugins.php', 403, '' ),
+		array( $editor, 'options-general.php', 403, '' ),
+		array( $editor, 'edit.php?post_type=page', 403, '' ),
+		array( $reporter, 'index.php', 302, 'page=pgds-newsroom' ),
+		array( $editor, 'edit.php?post_type=post', 302, 'page=pgds-articles' ),
+		array( $reporter, 'admin.php?page=pgds-articles', 200, '' ),
+		array( $admin, 'plugins.php', 200, '' ),
+	) as $case ) {
+		list( $user_id, $path, $status, $needle ) = $case;
+		$response = $request( $user_id, $path );
+		$code     = is_wp_error( $response ) ? 0 : (int) wp_remote_retrieve_response_code( $response );
+		$location = is_wp_error( $response ) ? '' : (string) wp_remote_retrieve_header( $response, 'location' );
+		$assert( $status === $code && ( '' === $needle || str_contains( $location, $needle ) ), sprintf( 'HTTP %s as %s → %d (got %d %s)', $path, pgds_user_workflow_role( $user_id ), $status, $code, $location ) );
 	}
+	$response = $request( $reporter, 'admin.php?page=pgds-newsroom' );
+	$html     = is_wp_error( $response ) ? '' : wp_remote_retrieve_body( $response );
+	$assert( str_contains( $html, 'class="pgds-topbar"' ) && str_contains( $html, 'aria-controls="adminmenuwrap"' ) && str_contains( $html, 'aria-expanded="false"' ), 'the topbar renders with a drawer button carrying aria-controls and aria-expanded' );
+	$assert( str_contains( $html, 'pgds-bell' ) && str_contains( $html, 'Viết bài' ), 'the topbar has the bell link and the "Viết bài" button' );
+	$assert( ! str_contains( $html, 'update-nag' ), 'PV sees no update nag' );
 } catch ( Throwable $exception ) {
 	$assert( false, $exception->getMessage() );
 } finally {

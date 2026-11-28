@@ -36,4 +36,19 @@ export default [
       'no-console': 'off',
     },
   },
+  {
+    // Admin scripts: classic (non-module) files served as-is, no build step.
+    files: ['assets/admin/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 2020,
+      sourceType: 'script',
+      globals: {
+        document: 'readonly',
+        window: 'readonly',
+      },
+    },
+    rules: {
+      'no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
+    },
+  },
 ];
