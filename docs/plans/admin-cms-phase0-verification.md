@@ -33,7 +33,16 @@ Core gates notes on `edit_post` of the parent post, so a reporter sees notes onl
 their own drafts and pending articles (plan D5, risk 3).
 
 UI check of the same flow (PV adds notes, submits, BTV replies) is done by the Codex browser run attached to
-the Phase 0 PR.
+the Phase 0 PR: all seven steps passed (evidence branch `evidence/epic-61`, folder `phase0/`).
+
+Observations from that run, both core behavior and not blockers:
+
+- A note's link to its block is stored in the block attributes (`metadata.noteId`) and saved with the post.
+  A note added to a pending article and left without saving the article shows "Original block deleted"
+  to the next reader, although the note itself is kept. The one-page guide (Phase 6) should say "save the
+  article after adding a note".
+- Below the medium breakpoint Gutenberg shortens "Submit for Review" to "Publish" for users without
+  `publish_posts`; the button still submits for review (`pending`).
 
 ## 3. Notes email
 
