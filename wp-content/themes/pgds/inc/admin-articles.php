@@ -4,9 +4,9 @@
  *
  * One list per display status (editorial-status.php), filtered by article type, category,
  * author and "Gửi cho tôi". Each row shows the PV · BTV · QTV progress, the facts each role
- * needs, the SEO bar for reviewers and one main action. Reviewers also get Duyệt, Trả bài
- * and Gỡ bài, which post to the admin-post.php handlers of editorial-workflow.php. The row
- * parts are shared with the Tòa soạn page (admin-newsroom.php).
+ * needs, the SEO bar for reviewers and one action that opens the article, as in the mockup.
+ * Duyệt, Trả bài and Gỡ bài live in the PGDS meta box of the editor (plan section 4), not on
+ * the list. The row parts are shared with the Tòa soạn page (admin-newsroom.php).
  *
  * @package pgds
  */
@@ -407,34 +407,7 @@ function pgds_render_article_meta( WP_Post $post, $status ) {
  * ======================================================================== */
 
 /**
- * One workflow button that opens the confirmation dialog.
- *
- * @param string  $action approve|return|unpublish.
- * @param WP_Post $post   Post.
- * @return string
- */
-function pgds_render_workflow_button( $action, WP_Post $post ) {
-	$labels = array(
-		'approve'   => array( 'Duyệt', '' ),
-		'return'    => array( 'Trả bài…', ' pgds-btn-danger' ),
-		'unpublish' => array( 'Gỡ bài…', ' pgds-btn-danger' ),
-	);
-
-	return sprintf(
-		'<button type="button" class="pgds-btn pgds-btn-sm%1$s" data-pgds-workflow="%2$s" data-post="%3$d" data-nonce="%4$s" data-title="%5$s">%6$s</button>',
-		esc_attr( $labels[ $action ][1] ),
-		esc_attr( $action ),
-		(int) $post->ID,
-		esc_attr( wp_create_nonce( pgds_workflow_nonce_action( $action, $post->ID ) ) ),
-		esc_attr( get_the_title( $post ) ),
-		esc_html( $labels[ $action ][0] )
-	);
-}
-
-/**
- * Main action plus, for reviewers, the workflow buttons of the row.
- *
- * Only actions the user may take are shown; the handlers check again (DESIGN rule 4).
+ * The row's one action: a link that opens the article, labelled for the role (mockup rowAction).
  *
  * @param WP_Post $post    Post.
  * @param string  $status  Display status key.
@@ -470,15 +443,6 @@ function pgds_render_article_actions( WP_Post $post, $status, $role, $primary ) 
 			esc_attr( 'Xem trên web: ' . get_the_title( $post ) ),
 			pgds_admin_icon( 'external', 15 )
 		);
-	}
-	if ( $can_edit && current_user_can( 'pgds_review_posts' ) ) {
-		if ( 'pending' === $status ) {
-			$extra .= pgds_render_workflow_button( 'approve', $post ) . pgds_render_workflow_button( 'return', $post );
-		} elseif ( 'ready' === $status ) {
-			$extra .= pgds_render_workflow_button( 'return', $post );
-		} elseif ( in_array( $status, array( 'publish', 'future' ), true ) ) {
-			$extra .= pgds_render_workflow_button( 'unpublish', $post );
-		}
 	}
 
 	return '<div class="pgds-row-actions">' . $main . $extra . '</div>';
@@ -688,39 +652,6 @@ function pgds_article_list_hidden_fields( $status ) {
 }
 
 /**
- * The confirmation dialog shared by Duyệt, Trả bài and Gỡ bài.
- */
-function pgds_render_workflow_dialog() {
-	$referer = isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- escaped on output.
-	?>
-	<dialog id="pgds-workflow-dialog" class="pgds-modal" aria-labelledby="pgds-workflow-title">
-		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-			<h2 id="pgds-workflow-title" class="pgds-modal__title">Xác nhận</h2>
-			<p class="pgds-modal__post pgds-muted" data-pgds-dialog-post></p>
-			<input type="hidden" name="action" value="">
-			<input type="hidden" name="post_id" value="">
-			<input type="hidden" name="_wpnonce" value="">
-			<input type="hidden" name="_wp_http_referer" value="<?php echo esc_attr( $referer ); ?>">
-			<div class="pgds-field" data-pgds-field="reason">
-				<label class="pgds-label" for="pgds-workflow-reason">Lý do <span class="pgds-req" aria-hidden="true">*</span></label>
-				<textarea id="pgds-workflow-reason" class="pgds-textarea" name="pgds_reason" rows="4" aria-describedby="pgds-workflow-reason-help"></textarea>
-				<p class="pgds-help" id="pgds-workflow-reason-help">Tác giả thấy lý do này trong danh sách và trong Ghi chú của bài.</p>
-			</div>
-			<div class="pgds-field" data-pgds-field="date">
-				<label class="pgds-label" for="pgds-workflow-date">Giờ đăng đề xuất <span class="pgds-counter">không bắt buộc</span></label>
-				<input type="datetime-local" id="pgds-workflow-date" class="pgds-input" name="pgds_proposed_date" aria-describedby="pgds-workflow-date-help">
-				<p class="pgds-help" id="pgds-workflow-date-help">Quản trị viên thấy giờ này khi lên lịch xuất bản.</p>
-			</div>
-			<div class="pgds-modal__foot">
-				<button type="button" class="pgds-btn" data-pgds-dialog-close>Hủy</button>
-				<button type="submit" class="pgds-btn pgds-btn-primary" data-pgds-dialog-submit>Xác nhận</button>
-			</div>
-		</form>
-	</dialog>
-	<?php
-}
-
-/**
  * Render the "Bài viết" page.
  */
 function pgds_render_articles_page() {
@@ -831,9 +762,6 @@ function pgds_render_articles_page() {
 		?>
 	</div>
 	<?php
-	if ( current_user_can( 'pgds_review_posts' ) ) {
-		pgds_render_workflow_dialog();
-	}
 }
 add_action( 'pgds_admin_page_articles', 'pgds_render_articles_page' );
 

@@ -173,7 +173,7 @@
 .pgds-page .pgds-upcoming a { color: var(--pgds-n-900); text-decoration: none; font-weight: 500; }
 .pgds-page .pgds-upcoming a:hover { text-decoration: underline; }
 
-/* ---------- Dialog fields (Duyệt, Trả bài, Gỡ bài) ---------- */
+/* ---------- Form fields ---------- */
 .pgds-field { margin-top: var(--pgds-sp-4); }
 .pgds-label { display: flex; justify-content: space-between; gap: var(--pgds-sp-2); font-weight: 600; font-size: var(--pgds-fs-sm); margin-bottom: 6px; color: var(--pgds-n-900); }
 .pgds-req { color: var(--pgds-destructive); }

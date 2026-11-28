@@ -221,6 +221,7 @@ try {
 	$assert( str_contains( $publish_page, 'pgds-prog is-ok' ) && str_contains( $publish_page, 'Hoàn tất' ), 'a published row shows the green finished progress' );
 	$ready_page = $request( $admin, 'admin.php?page=pgds-articles&status=ready' )['body'];
 	$assert( str_contains( $ready_page, 'Xuất bản…' ) && str_contains( $ready_page, 'Duyệt bởi Trần Thu Hà' ), 'QTV sees "Xuất bản…" and "Duyệt bởi" on approved articles' );
+	$assert( ! str_contains( $pending_page . $ready_page . $publish_page, 'admin-post.php' ) && ! preg_match( '/>(Trả bài…|Gỡ bài…|Duyệt)</u', $pending_page . $ready_page . $publish_page ), 'list rows carry one open link only; Duyệt, Trả bài and Gỡ bài live in the meta box (decision for #65)' );
 	$reporter_list = $request( $reporter, 'admin.php?page=pgds-articles&status=draft' )['body'];
 	$assert( ! str_contains( $reporter_list, 'id="pgds-filter-author"' ) && ! str_contains( $reporter_list, 'Gửi cho tôi' ) && str_contains( $reporter_list, 'Chỉ hiện bài của bạn.' ), 'reporters get neither the author filter nor "Gửi cho tôi"' );
 
