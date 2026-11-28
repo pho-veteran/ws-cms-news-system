@@ -122,7 +122,7 @@ Mỗi phase một PR. CI hiện có phải xanh. Test trong `tools/tests/` sửa
 ## 8. Rủi ro chính
 
 1. **Cờ duyệt bị lách:** `_pgds_approved_by` phải đăng ký với `auth_callback` chỉ cho BTV/QTV ghi, kể cả qua REST.
-2. **Gutenberg với user không có `publish_posts` sửa bài đang hiển thị** [giả định]: nút chính là "Cập nhật", không phải "Gửi duyệt". Kiểm chứng ở Phase 0 để BTV không vô tình rút bài khỏi trang.
+2. **Gutenberg với user không có `publish_posts` sửa bài đang hiển thị** [giả định]: nút chính là "Cập nhật", không phải "Gửi duyệt". Kiểm chứng ở Phase 0 để BTV không vô tình rút bài khỏi trang. **Kết quả Phase 0:** giả định sai với WordPress 7.1.5 (nút hiện "Gửi duyệt" và chuyển bài về `pending`); Phase 1 xử lý ở server để nút thành "Cập nhật". Chi tiết: `docs/plans/admin-cms-phase0-verification.md` mục 4.
 3. **Notes:** chỉ ai sửa được bài mới thấy Notes. PV thấy Notes trên bài của mình, đúng ý. Cần tắt email Notes vì không dùng thư.
 4. **Các cổng `publish_posts` đổi nghĩa** (badge, widget): xem audit, mục (h). Lời Phật dạy đã chốt ở D12.
 5. **Ngày đăng:** bài `pending` có ngày đề xuất nằm ở meta, không ghi vào `post_date` cho tới khi QTV hẹn giờ, để tránh lỗi "ngày đăng bị đóng băng".
