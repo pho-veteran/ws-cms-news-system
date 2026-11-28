@@ -1,0 +1,115 @@
+/* ==========================================================================
+   Tòa soạn PGDS: design tokens (mockup v3, neutral).
+   The category standard for a dashboard/CMS, close to shadcn/ui "neutral":
+   white surfaces, near-black text and primary buttons, grey borders.
+   Colour is used only where it carries meaning: red = returned/taken down or
+   an error, green = published, amber = waiting, blue = approved, violet = scheduled.
+   ========================================================================== */
+:root {
+  /* Neutral scale (zinc) */
+  --n-0: #ffffff;
+  --n-25: #fcfcfc;
+  --n-50: #fafafa;
+  --n-100: #f4f4f5;
+  --n-200: #e4e4e7;
+  --n-300: #d4d4d8;
+  --n-400: #a1a1aa;
+  --n-500: #71717a;
+  --n-600: #52525b;
+  --n-700: #3f3f46;
+  --n-800: #27272a;
+  --n-900: #18181b;
+
+  /* Roles */
+  --primary: var(--n-900);
+  --primary-hover: var(--n-700);
+  --on-primary: #fafafa;
+  --destructive: #dc2626;
+  --destructive-700: #b91c1c;
+  --destructive-200: #fecaca;
+  --destructive-50: #fef2f2;
+  --success: #16a34a;
+  --success-700: #15803d;
+  --success-50: #f0fdf4;
+  --warning: #d97706;
+  --warning-200: #fde68a;
+  --warning-50: #fffbeb;
+  --info: #2563eb;
+  --info-50: #eff6ff;
+  --violet: #7c3aed;
+  --violet-700: #5b21b6;
+  --violet-200: #ddd6fe;
+  --violet-50: #f5f3ff;
+
+  /* Status dots (status labels are neutral text with a coloured dot) */
+  --st-draft: var(--n-400);
+  --st-returned: var(--destructive);
+  --st-pending: var(--warning);
+  --st-ready: var(--info);
+  --st-future: var(--violet);
+  --st-publish: var(--success);
+  --st-unpublished: var(--n-700);
+  --st-trash: var(--n-300);
+
+  /* Surfaces and text */
+  --bg-app: var(--n-50);
+  --bg-surface: var(--n-0);
+  --bg-sunken: var(--n-100);
+  --text: var(--n-900);
+  --text-muted: var(--n-500);
+  --text-placeholder: var(--n-500);
+  --border: var(--n-200);
+  --border-strong: var(--n-300);
+  --backdrop: rgba(0, 0, 0, .45);
+
+  /* Type: Inter, the workhorse dashboard face (full Vietnamese coverage) */
+  --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 18px;
+  --fs-2xl: 24px;
+  --fs-canvas: 17px;
+  --fs-canvas-title: 32px;
+  --lh-normal: 1.43;
+  --lh-canvas: 1.7;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+
+  /* Space: 4px scale */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+
+  /* Shape */
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 8px;
+  --r-xl: 12px;
+  --r-pill: 999px;
+  --sh-xs: 0 1px 2px rgba(0, 0, 0, .05);
+  --sh-pop: 0 4px 16px rgba(0, 0, 0, .08), 0 1px 3px rgba(0, 0, 0, .06);
+  --sh-modal: 0 20px 50px rgba(0, 0, 0, .18);
+  --focus-ring: 0 0 0 2px var(--n-0), 0 0 0 4px var(--n-900);
+
+  /* Sizes */
+  --control-h: 36px;
+  --control-h-sm: 32px;
+  --rail-w: 240px;
+  --rail-w-collapsed: 64px;
+  --topbar-h: 56px;
+  --panel-w: 360px;
+  --canvas-max: 720px;
+
+  /* Motion */
+  --dur: .15s;
+  --ease: cubic-bezier(.16, 1, .3, 1);
+}
