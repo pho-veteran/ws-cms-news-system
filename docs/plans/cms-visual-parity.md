@@ -76,6 +76,7 @@ WP URL dùng cùng khóa trạng thái với mockup (`draft`, `returned`, `pendi
 **S11 Meta box PGDS** (chỉ phần PGDS tự dựng; phần còn lại là Gutenberg gốc)
 - Ô "Đã duyệt" và "Giờ đăng đề xuất" dùng input 36px, viền n-300, bo 6px, nhãn 13px 600; radio "Ngay khi QTV xuất bản" / "Hẹn giờ" tô đen.
 - Khi QTV mở bài có giờ đề xuất, nút gốc của WordPress đọc "Lên lịch" (không đòi khớp chữ "Lên lịch <giờ>" của mockup).
+- Nút "Duyệt" (nút chính, đen), "Trả bài…" và "Gỡ bài" (kiểu danger: chữ đỏ, viền đỏ nhạt) cao 32px, bo 6px. "Trả bài…" và "Gỡ bài" mở ô lý do bắt buộc và hỏi xác nhận trước khi gửi.
 
 ## 4. Khác biệt được phép
 

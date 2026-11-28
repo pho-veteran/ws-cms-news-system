@@ -1,6 +1,6 @@
 # Kế hoạch refactor/redesign admin CMS "Tòa soạn PGDS"
 
-Cập nhật: 28/11/2026 (lần 3). Trạng thái: **đã chốt hướng, chờ review mockup**.
+Cập nhật: 29/11/2026 (lần 4: nút Duyệt, Trả bài, Gỡ bài chuyển vào meta box PGDS). Trạng thái: **đã chốt hướng, chờ review mockup**.
 
 Tài liệu liên quan:
 - Khảo sát Sóng Trẻ: `docs/research/songtre-cms-walkthrough.md`
@@ -70,19 +70,20 @@ Không đăng ký trạng thái mới. Gutenberg không hiểu trạng thái tù
 | Trạng thái hiển thị | Lưu bằng | Ai chuyển, bằng gì |
 |---|---|---|
 | Đang viết | `draft` | Mặc định |
-| Bị trả lại (BTV/QTV trả về cho PV) | `draft` + `_pgds_return_note`, `_pgds_returned_by` | BTV/QTV, nút "Trả bài" trên trang danh sách hoặc trong meta box PGDS, bắt buộc lý do |
+| Bị trả lại (BTV/QTV trả về cho PV) | `draft` + `_pgds_return_note`, `_pgds_returned_by` | BTV/QTV, nút "Trả bài" trong meta box PGDS, bắt buộc lý do, có bước xác nhận |
 | Chờ duyệt | `pending` | PV bấm "Gửi duyệt" gốc. Validation đủ trường hiện có giữ nguyên |
-| Chờ xuất bản | `pending` + `_pgds_approved_by`, `_pgds_approved_at` | BTV đánh dấu "Đã duyệt" trong meta box PGDS (hoặc nút Duyệt trên danh sách). Video phải có YouTube |
+| Chờ xuất bản | `pending` + `_pgds_approved_by`, `_pgds_approved_at` | BTV bấm "Duyệt" trong meta box PGDS, có thể kèm giờ đăng đề xuất. Video phải có YouTube |
 | Giờ đăng đề xuất | `_pgds_proposed_date` | BTV nhập khi duyệt (ô trong meta box PGDS). QTV thấy trong danh sách, trên trang Tòa soạn và trong meta box. Khi QTV mở bài, script editor nhỏ đang có sẵn trong `admin-ux.php` điền ngày này vào ngày đăng của editor (`core/editor` › `editPost({ date })`), nên nút gốc tự đổi thành "Lên lịch"; QTV vẫn có thể sửa ngày trước khi bấm. Không ghi `post_date` trên server trước lúc đó |
 | Hẹn giờ | `future` | QTV bấm nút "Lên lịch" gốc (ngày đã được điền từ đề xuất, hoặc QTV tự chọn). Kiểm tra hẹn giờ hiện có (`pgds_publish_scheduled_post`) giữ nguyên |
 | Đã xuất bản | `publish` | QTV bấm "Xuất bản" gốc |
-| Gỡ xuống | `draft` + `_pgds_unpublished_note`, `_pgds_unpublished_by` | BTV/QTV, nút "Gỡ bài" trên danh sách, bắt buộc lý do. Cache được xóa vì `publish → draft` đã kích hoạt mu-plugin |
+| Gỡ xuống | `draft` + `_pgds_unpublished_note`, `_pgds_unpublished_by` | BTV/QTV, nút "Gỡ bài" trong meta box PGDS, bắt buộc lý do, có bước xác nhận. Cache được xóa vì `publish → draft` đã kích hoạt mu-plugin |
 | Thùng rác | `trash` | Gốc |
 
 Ghi nhớ:
 - Mọi cờ meta (`_pgds_approved_by`, `_pgds_return_note`…) bị xóa khi bài đổi trạng thái theo hướng khác, trong một hook `transition_post_status` duy nhất. Ví dụ bài Chờ xuất bản bị sửa nội dung bởi PV thì mất cờ duyệt.
 - Phân biệt Đang viết / Bị trả lại / Gỡ xuống trong danh sách bằng meta, không bằng trạng thái.
 - Lý do trả bài và gỡ bài cũng được ghi thành một Note cấp bài để tác giả thấy ngay trong trình soạn.
+- Duyệt (kèm giờ đăng đề xuất), Trả bài và Gỡ bài là các nút trong meta box PGDS của trình soạn (Phase 4). Các nút này gửi tới handler `admin-post.php` của Phase 1 (`pgds_approve`, `pgds_return`, `pgds_unpublish`), có nonce và kiểm tra quyền; Trả bài và Gỡ bài bắt buộc lý do và hỏi xác nhận trước khi gửi.
 
 ## 5. Route
 
@@ -102,7 +103,7 @@ Ghi nhớ:
 ## 6. Màn hình tự viết
 
 - **Tòa soạn:** ba hàng đợi theo vai trò, mục **Thông báo** (bài bị trả lại, bài gửi cho bạn, bài được duyệt/xuất bản, Note mới, tài khoản) và **Lịch xuất bản** (bài hẹn giờ và bài có giờ đăng đề xuất). Nguồn thông báo: các sự kiện chuyển trạng thái ở mục 4 và comment type `note`, lưu trạng thái đã đọc theo user meta.
-- **Bài viết:** danh sách một cột, lọc theo loại bài, chuyên mục, tác giả, "Gửi cho tôi". Mỗi hàng có thanh tiến độ PV · BTV · QTV, nhãn trạng thái, giờ đăng đề xuất nếu có, thanh SEO (BTV/QTV), nút chính theo vai trò. Nút Trả bài / Duyệt / Gỡ bài ở đây gọi `admin-post.php` có nonce và kiểm tra quyền.
+- **Bài viết:** danh sách một cột, lọc theo loại bài, chuyên mục, tác giả, "Gửi cho tôi". Mỗi hàng có thanh tiến độ PV · BTV · QTV, nhãn trạng thái, giờ đăng đề xuất nếu có, thanh SEO (BTV/QTV), một nút theo vai trò như mockup (mở bài để viết, sửa, duyệt hoặc xuất bản). Danh sách không có nút Duyệt, Trả bài hay Gỡ bài.
 - **Thành viên:** danh sách, đổi vai trò, khóa/mở tài khoản, thêm từng người, link kích hoạt.
 
 ## 7. Lộ trình
@@ -115,7 +116,7 @@ Mỗi phase một PR. CI hiện có phải xanh. Test trong `tools/tests/` sửa
 | 1. Quyền và quy trình | BTV mất `publish_posts` của `post`, nhưng vẫn xuất bản Lời Phật dạy (D12: `capability_type` riêng cho `pgds_teaching`/`pgds_lunar_note`). Meta quy trình (mục 4), hook `transition_post_status` dọn cờ, handler Duyệt/Trả bài/Gỡ bài. Sửa các cổng đang dùng `publish_posts` cho badge và widget | Test từng dòng bảng mục 4, cả ca bị từ chối. PV không tự đặt `_pgds_approved_by` qua REST |
 | 2. Khung và dọn route | Menu theo vai trò, menu con trạng thái, chuyển hướng, chặn màn mặc định, gọt admin bar | Test menu đúng theo vai trò; URL bị chặn trả chuyển hướng hoặc 403 |
 | 3. Danh sách và Tòa soạn | Trang Bài viết, trang Tòa soạn với Thông báo và Lịch xuất bản. Bỏ 4 menu surface | Test số đếm khớp số dòng; PV chỉ thấy bài mình |
-| 4. Trình soạn (cấu hình, không viết lại) | `allowed_block_types_all` theo loại bài, gọt panel thừa, thêm ô "Đã duyệt" và "Giờ đăng đề xuất" vào meta box PGDS hiện có | Test tạo, gửi duyệt, duyệt, xuất bản cả 4 loại bài; pattern E-magazine chèn được; SEO lưu đúng |
+| 4. Trình soạn (cấu hình, không viết lại) | `allowed_block_types_all` theo loại bài, gọt panel thừa, thêm ô "Đã duyệt" và "Giờ đăng đề xuất" vào meta box PGDS hiện có, cùng các nút Duyệt, Trả bài, Gỡ bài (mục 4) | Test tạo, gửi duyệt, duyệt, xuất bản cả 4 loại bài; pattern E-magazine chèn được; SEO lưu đúng |
 | 5. Thành viên | Trang Thành viên, khóa tài khoản, link kích hoạt | Chỉ QTV vào được; tài khoản bị khóa không đăng nhập được |
 | 6. Phát hành | Viết lại `docs/huongdansudungadmin.md`, chạy thử với PV/BTV thật trên staging | Biên bản chạy thử, checklist rollback |
 
