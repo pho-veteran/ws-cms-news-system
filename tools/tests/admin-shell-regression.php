@@ -257,6 +257,15 @@ try {
 		$location = is_wp_error( $response ) ? '' : (string) wp_remote_retrieve_header( $response, 'location' );
 		$assert( $status === $code && ( '' === $needle || str_contains( $location, $needle ) ), sprintf( 'HTTP %s as %s → %d (got %d %s)', $path, pgds_user_workflow_role( $user_id ), $status, $code, $location ) );
 	}
+	// Screens WordPress itself refuses in wp-admin/menu.php still get the PGDS 403 page.
+	foreach ( array( $reporter, $editor ) as $user_id ) {
+		foreach ( array( 'plugins.php', 'options-general.php' ) as $path ) {
+			$response = $request( $user_id, $path );
+			$body     = is_wp_error( $response ) ? '' : (string) wp_remote_retrieve_body( $response );
+			$code     = is_wp_error( $response ) ? 0 : (int) wp_remote_retrieve_response_code( $response );
+			$assert( 403 === $code && str_contains( $body, 'Về Tòa soạn' ) && str_contains( $body, 'Trang này không dành cho tài khoản của bạn' ), sprintf( 'HTTP %s as %s shows the PGDS 403 page with "Về Tòa soạn"', $path, pgds_user_workflow_role( $user_id ) ) );
+		}
+	}
 	$response = $request( $reporter, 'admin.php?page=pgds-newsroom' );
 	$html     = is_wp_error( $response ) ? '' : wp_remote_retrieve_body( $response );
 	$assert( str_contains( $html, 'class="pgds-topbar"' ) && str_contains( $html, 'aria-controls="adminmenuwrap"' ) && str_contains( $html, 'aria-expanded="false"' ), 'the topbar renders with a drawer button carrying aria-controls and aria-expanded' );

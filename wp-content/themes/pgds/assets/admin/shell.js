@@ -81,41 +81,29 @@
 	} );
 	syncInert();
 
-	/* "Viết bài": choose the article type. */
-	const newButton = document.querySelector( '.pgds-new > button' );
-	const newMenu = document.getElementById( 'pgds-new-menu' );
-	const setNewOpen = ( open, moveFocus = false ) => {
-		if ( ! newButton || ! newMenu ) {
+	/* "Viết bài" opens the article-type dialog; every PGDS dialog closes on its close button or backdrop. */
+	const newButton = document.querySelector( '.pgds-new-btn' );
+	const newDialog = document.getElementById( 'pgds-new-dialog' );
+	if ( newButton && newDialog && 'function' === typeof newDialog.showModal ) {
+		newButton.addEventListener( 'click', () => newDialog.showModal() );
+	}
+	document.addEventListener( 'click', ( event ) => {
+		const close = event.target.closest( '[data-pgds-dialog-close]' );
+		if ( close && close.closest( 'dialog' ) ) {
+			close.closest( 'dialog' ).close();
 			return;
 		}
-		newMenu.hidden = ! open;
-		newButton.setAttribute( 'aria-expanded', open ? 'true' : 'false' );
-		if ( open && moveFocus ) {
-			const first = newMenu.querySelector( 'a' );
-			if ( first ) {
-				first.focus();
+		if ( 'DIALOG' === event.target.tagName && event.target.classList.contains( 'pgds-modal' ) ) {
+			const box = event.target.getBoundingClientRect();
+			const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+			if ( ! inside ) {
+				event.target.close();
 			}
 		}
-	};
-	if ( newButton && newMenu ) {
-		newButton.addEventListener( 'click', () => setNewOpen( newMenu.hidden, true ) );
-		document.addEventListener( 'click', ( event ) => {
-			if ( ! newMenu.hidden && ! event.target.closest( '.pgds-new' ) ) {
-				setNewOpen( false );
-			}
-		} );
-	}
+	} );
 
 	document.addEventListener( 'keydown', ( event ) => {
-		if ( 'Escape' !== event.key ) {
-			return;
-		}
-		if ( newMenu && ! newMenu.hidden ) {
-			setNewOpen( false );
-			newButton.focus();
-			return;
-		}
-		if ( isOpen() ) {
+		if ( 'Escape' === event.key && isOpen() ) {
 			setOpen( false );
 		}
 	} );

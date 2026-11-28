@@ -124,22 +124,25 @@ function pgds_arrange_admin_menu() {
 	if ( isset( $byslug['pgds-members'] ) ) {
 		$ordered[] = $byslug['pgds-members'];
 	}
-	$ordered[] = array( 'Tài khoản của tôi', 'read', 'profile.php', 'Tài khoản của tôi', 'menu-top pgds-menu-account', 'menu-pgds-account', 'dashicons-admin-users' );
+	// The bottom group, as in the mockup: account, then QTV's way into native wp-admin.
+	$ordered[] = array( 'Tài khoản của tôi', 'read', 'profile.php', 'Tài khoản của tôi', 'menu-top pgds-menu-account', 'menu-pgds-account', 'none' );
 
 	if ( 'qtv' === $role ) {
-		$placed    = array( 'pgds-newsroom', 'pgds-articles', 'edit-comments.php', 'edit.php?post_type=pgds_teaching', 'pgds-members', 'profile.php', 'edit.php', 'index.php' );
-		$ordered[] = array( '', 'read', 'separator-pgds', '', 'wp-menu-separator' );
+		$placed = array( 'pgds-newsroom', 'pgds-articles', 'edit-comments.php', 'edit.php?post_type=pgds_teaching', 'pgds-members', 'profile.php', 'edit.php', 'index.php' );
 		if ( isset( $byslug['index.php'] ) ) {
-			$technical    = $byslug['index.php'];
-			$technical[0] = 'Kỹ thuật (wp-admin)';
-			$ordered[]    = $technical;
+			$technical     = $byslug['index.php'];
+			$technical[0]  = 'Kỹ thuật (wp-admin)';
+			$technical[4] .= ' pgds-menu-tech';
+			$ordered[]     = $technical;
 		}
+		// Native screens stay reachable; shell.css shows them only outside the PGDS pages.
 		foreach ( $menu as $item ) {
 			$slug = $item[2] ?? '';
 			$hook = $item[5] ?? '';
 			if ( in_array( $slug, $placed, true ) || 0 === strpos( (string) $hook, 'menu-posts-' ) || false !== strpos( (string) ( $item[4] ?? '' ), 'wp-menu-separator' ) ) {
 				continue;
 			}
+			$item[4]   = ( $item[4] ?? '' ) . ' pgds-native';
 			$ordered[] = $item;
 		}
 	} else {
@@ -147,6 +150,24 @@ function pgds_arrange_admin_menu() {
 			if ( ! in_array( $parent, array( 'pgds-articles', 'edit.php?post_type=pgds_teaching' ), true ) ) {
 				unset( $submenu[ $parent ] );
 			}
+		}
+	}
+
+	// Line icons from the mockup replace the Dashicons of the newsroom items (shell.css).
+	$icons = array(
+		'pgds-newsroom'                    => 'home',
+		'pgds-articles'                    => 'file',
+		'edit-comments.php'                => 'message',
+		'edit.php?post_type=pgds_teaching' => 'quote',
+		'pgds-members'                     => 'users',
+		'profile.php'                      => 'user',
+		'index.php'                        => 'tool',
+	);
+	foreach ( $ordered as $index => $item ) {
+		$slug = $item[2] ?? '';
+		if ( isset( $icons[ $slug ] ) ) {
+			$ordered[ $index ][4] = ( $item[4] ?? '' ) . ' pgds-ic pgds-ic-' . $icons[ $slug ];
+			$ordered[ $index ][6] = 'none';
 		}
 	}
 
@@ -328,6 +349,9 @@ function pgds_guard_admin_route() {
 	}
 }
 add_action( 'admin_init', 'pgds_guard_admin_route', 1 );
+// WordPress refuses screens missing from the user's menu inside wp-admin/menu.php, before
+// admin_init; answer those with the PGDS 403 page as well.
+add_action( 'admin_page_access_denied', 'pgds_guard_admin_route', 1 );
 
 /**
  * Keep the expanded 240px sidebar between 783px and 960px instead of WordPress's icon rail.
@@ -411,20 +435,54 @@ function pgds_shell_is_block_editor() {
 }
 
 /**
- * Inline line icon.
+ * Inline line icon (the mockup's set: 24px grid, 1.8px stroke).
  *
  * @param string $name Icon name.
+ * @param int    $size Pixel size.
  * @return string SVG markup.
  */
-function pgds_shell_icon( $name ) {
+function pgds_shell_icon( $name, $size = 18 ) {
 	$paths = array(
 		'menu'   => '<path d="M4 6h16M4 12h16M4 18h16"/>',
 		'search' => '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
-		'bell'   => '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+		'bell'   => '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/>',
 		'plus'   => '<path d="M12 5v14M5 12h14"/>',
+		'file'   => '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h6"/>',
+		'book'   => '<path d="M4 5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h8"/>',
+		'video'  => '<rect x="3" y="5" width="14" height="14" rx="2"/><path d="m17 10 4-2v8l-4-2"/>',
+		'globe'  => '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>',
 	);
 
-	return '<svg class="pgds-i" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . ( $paths[ $name ] ?? '' ) . '</svg>';
+	return sprintf(
+		'<svg class="pgds-i" width="%1$d" height="%1$d" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">%2$s</svg>',
+		(int) $size,
+		$paths[ $name ] ?? ''
+	);
+}
+
+/**
+ * Article types offered by "Viết bài", with the mockup's descriptions.
+ *
+ * @return array<string,array{label:string,desc:string,icon:string,url:string}>
+ */
+function pgds_shell_new_post_types() {
+	$extra = array(
+		'article'          => array( 'Tin, bài thông thường của các chuyên mục.', 'file' ),
+		'emagazine'        => array( 'Bài dài nhiều chương, ảnh lớn, trích dẫn nổi bật.', 'book' ),
+		'video'            => array( 'Bài kèm một video YouTube.', 'video' ),
+		'vietnam-buddhism' => array( 'Bài tiếng Anh cho độc giả quốc tế.', 'globe' ),
+	);
+	$types = array();
+	foreach ( pgds_editorial_surfaces() as $surface => $definition ) {
+		$types[ $surface ] = array(
+			'label' => $definition['label'],
+			'desc'  => $extra[ $surface ][0] ?? '',
+			'icon'  => $extra[ $surface ][1] ?? 'file',
+			'url'   => pgds_editorial_new_url( $surface ),
+		);
+	}
+
+	return $types;
 }
 
 /**
@@ -436,9 +494,8 @@ function pgds_render_topbar() {
 	}
 
 	global $plugin_page;
-	$unread   = max( 0, (int) apply_filters( 'pgds_unread_notification_count', 0, get_current_user_id() ) );
-	$on_list  = 'pgds-articles' === $plugin_page;
-	$surfaces = pgds_editorial_surfaces();
+	$unread  = max( 0, (int) apply_filters( 'pgds_unread_notification_count', 0, get_current_user_id() ) );
+	$on_list = 'pgds-articles' === $plugin_page;
 	?>
 	<header class="pgds-topbar">
 		<button type="button" class="pgds-icon-btn pgds-menu-btn" aria-label="Mở menu" aria-expanded="false" aria-controls="adminmenuwrap"><?php echo pgds_shell_icon( 'menu' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?></button>
@@ -446,7 +503,7 @@ function pgds_render_topbar() {
 			<form class="pgds-search" role="search" method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>">
 				<input type="hidden" name="page" value="pgds-articles">
 				<label class="screen-reader-text" for="pgds-top-search">Tìm bài</label>
-				<?php echo pgds_shell_icon( 'search' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?>
+				<?php echo pgds_shell_icon( 'search', 16 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?>
 				<input type="search" id="pgds-top-search" name="s" placeholder="Tìm bài theo tít…" autocomplete="off">
 			</form>
 		<?php endif; ?>
@@ -456,17 +513,26 @@ function pgds_render_topbar() {
 			<?php if ( $unread ) : ?><span class="pgds-dot" aria-hidden="true"></span><?php endif; ?>
 		</a>
 		<?php if ( current_user_can( 'edit_posts' ) ) : ?>
-			<div class="pgds-new">
-				<button type="button" class="pgds-btn pgds-btn-primary" aria-expanded="false" aria-controls="pgds-new-menu"><?php echo pgds_shell_icon( 'plus' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?> Viết bài</button>
-				<ul id="pgds-new-menu" class="pgds-new-menu" hidden>
-					<?php foreach ( $surfaces as $surface => $definition ) : ?>
-						<li><a href="<?php echo esc_url( pgds_editorial_new_url( $surface ) ); ?>"><?php echo esc_html( $definition['label'] ); ?></a></li>
-					<?php endforeach; ?>
-				</ul>
-			</div>
+			<button type="button" class="pgds-btn pgds-btn-primary pgds-new-btn" aria-haspopup="dialog" aria-controls="pgds-new-dialog"><?php echo pgds_shell_icon( 'plus', 16 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?> Viết bài</button>
 		<?php endif; ?>
 	</header>
 	<div class="pgds-nav-scrim" hidden></div>
+	<?php if ( current_user_can( 'edit_posts' ) ) : ?>
+		<dialog id="pgds-new-dialog" class="pgds-modal" aria-labelledby="pgds-new-title">
+			<h2 id="pgds-new-title" class="pgds-modal__title">Viết bài mới</h2>
+			<p class="pgds-muted">Chọn loại bài, có thể đổi lại trong lúc soạn. Bài chỉ được tạo khi bạn bấm Lưu.</p>
+			<div class="pgds-type-grid">
+				<?php foreach ( pgds_shell_new_post_types() as $type ) : ?>
+					<a class="pgds-type-card" href="<?php echo esc_url( $type['url'] ); ?>">
+						<?php echo pgds_shell_icon( $type['icon'], 22 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?>
+						<strong><?php echo esc_html( $type['label'] ); ?></strong>
+						<span><?php echo esc_html( $type['desc'] ); ?></span>
+					</a>
+				<?php endforeach; ?>
+			</div>
+			<div class="pgds-modal__foot"><button type="button" class="pgds-btn" data-pgds-dialog-close>Đóng</button></div>
+		</dialog>
+	<?php endif; ?>
 	<?php
 }
 add_action( 'in_admin_header', 'pgds_render_topbar' );
@@ -502,7 +568,11 @@ add_action( 'adminmenu', 'pgds_render_menu_account' );
  * @return string
  */
 function pgds_shell_body_class( $classes ) {
-	return $classes . ' pgds-shell pgds-role-' . pgds_user_workflow_role();
+	global $plugin_page;
+
+	$own = in_array( $plugin_page, wp_list_pluck( pgds_admin_pages(), 'slug' ), true ) ? ' pgds-page-own' : '';
+
+	return $classes . ' pgds-shell pgds-role-' . pgds_user_workflow_role() . $own;
 }
 add_filter( 'admin_body_class', 'pgds_shell_body_class' );
 
