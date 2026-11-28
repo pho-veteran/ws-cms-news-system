@@ -1,0 +1,50 @@
+/* ==========================================================================
+   Tòa soạn PGDS: review section of the PGDS meta box and its reason dialog (S11).
+   Tokens come from shell.css (DESIGN.md). Plain CSS, no build step.
+   The rest of the editor is WordPress's own (A1).
+   ========================================================================== */
+#pgds_article_meta .pgds-review {
+	max-width: 680px;
+	margin: 0 0 16px;
+	padding: 0 0 var(--pgds-sp-5);
+	border-bottom: 1px solid var(--pgds-n-200);
+	color: var(--pgds-n-900);
+	font-family: var(--pgds-font);
+	font-size: var(--pgds-fs-md);
+	line-height: 1.43;
+}
+#pgds_article_meta .pgds-review__title { margin: 0 0 var(--pgds-sp-3); padding: 0; font-size: var(--pgds-fs-md); line-height: 1.43; font-weight: 700; color: var(--pgds-n-900); }
+.pgds-review__field { margin: 0 0 var(--pgds-sp-3); }
+.pgds-review__label { display: block; margin: 0 0 6px; font-size: var(--pgds-fs-sm); line-height: 1.43; font-weight: 600; color: var(--pgds-n-900); }
+.pgds-review__req { color: var(--pgds-destructive); }
+#pgds_article_meta .pgds-review__input,
+.pgds-modal .pgds-review__textarea {
+	box-sizing: border-box;
+	width: 100%;
+	margin: 0;
+	border: 1px solid var(--pgds-n-300);
+	border-radius: var(--pgds-r-md);
+	background: var(--pgds-n-0);
+	color: var(--pgds-n-900);
+	font-family: var(--pgds-font);
+	font-size: var(--pgds-fs-md);
+	box-shadow: none;
+}
+#pgds_article_meta .pgds-review__input { height: 36px; min-height: 0; padding: 0 10px; line-height: 1.43; }
+#pgds_article_meta .pgds-review__input[readonly] { background: var(--pgds-n-50); color: var(--pgds-n-700); }
+#pgds_article_meta .pgds-review__input:disabled { background: var(--pgds-n-100); color: var(--pgds-n-500); }
+.pgds-modal .pgds-review__textarea { min-height: 88px; padding: 8px 10px; line-height: 1.5; resize: vertical; }
+#pgds_article_meta .pgds-review__input:focus,
+.pgds-modal .pgds-review__textarea:focus { border-color: var(--pgds-n-300); box-shadow: var(--pgds-focus-ring); outline: none; }
+.pgds-review__when { display: grid; gap: 6px; margin: 0 0 var(--pgds-sp-2); }
+.pgds-review__when label { display: flex; gap: 8px; align-items: center; font-size: var(--pgds-fs-md); line-height: 1.43; }
+#pgds_article_meta .pgds-review__when input[type="radio"] { margin: 0; accent-color: var(--pgds-n-900); }
+#pgds_article_meta .pgds-review__when input[type="radio"]:checked { background: var(--pgds-n-0); border-color: var(--pgds-n-900); }
+#pgds_article_meta .pgds-review__when input[type="radio"]:checked::before { background-color: var(--pgds-n-900); }
+.pgds-review__help { margin: 5px 0 0; font-size: var(--pgds-fs-sm); line-height: 1.43; color: var(--pgds-n-500); }
+#pgds_article_meta .pgds-review__help { font-size: var(--pgds-fs-sm); }
+.pgds-review__actions { display: flex; flex-wrap: wrap; gap: var(--pgds-sp-2); margin-top: var(--pgds-sp-4); }
+#pgds_article_meta .pgds-btn { box-sizing: border-box; }
+.pgds-review-quick { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--pgds-sp-3) 0; }
+.pgds-review-quick button { border: 1px solid var(--pgds-n-300); background: var(--pgds-n-0); color: var(--pgds-n-900); border-radius: var(--pgds-r-md); padding: 4px 10px; font: inherit; font-size: var(--pgds-fs-sm); cursor: pointer; }
+.pgds-review-quick button:hover { border-color: var(--pgds-n-900); }

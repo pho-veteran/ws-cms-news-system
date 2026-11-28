@@ -20,5 +20,6 @@ $WP eval-file "$TEST_DIR/editorial-schedule-regression.php"
 $WP eval-file "$TEST_DIR/editorial-workflow-regression.php"
 $WP eval-file "$TEST_DIR/notes-regression.php"
 $WP eval-file "$TEST_DIR/review-workflow-regression.php"
+$WP eval-file "$TEST_DIR/editor-review-regression.php"
 
 echo "==> CMS editor regression suite passed."
