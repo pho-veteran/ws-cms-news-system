@@ -30,12 +30,14 @@ $pgds_modules = array(
 	'inc/meta-fields.php',   // custom field + meta box (no ACF)
 	'inc/editorial-roles.php',
 	'inc/editorial-workflow.php', // two-step review: workflow meta, approve/return/take-down
+	'inc/editorial-status.php', // eight display statuses, counts and list queries
 	'inc/template-tags.php', // display helpers
 	'inc/comments.php',      // reader-comment approval and presentation
 	'inc/query-blocks.php',  // query for the 11 front-page blocks + dedup
 	'inc/cron.php',          // scheduled jobs (daily YouTube metadata sync, §6.4)
 	'inc/seo-schema.php',    // VideoObject + NewsMediaOrganization + video sitemap
 	'inc/admin-ux.php',      // admin columns, editorial UX
+	'inc/admin-shell.php',   // newsroom shell: role menus, route guard, topbar, drawer
 	'inc/customizer.php',    // editorial/legal footer info (§13 go-live gate)
 	'inc/cli-import.php',    // WP-CLI import (only loaded when WP_CLI)
 );
