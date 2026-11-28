@@ -264,6 +264,69 @@ function pgds_workflow_add_note( $post_id, $text ) {
 }
 
 /**
+ * Attach a Note to the first block of the content, as Gutenberg does for a block note.
+ *
+ * Gutenberg lists a note without a block as "Original block deleted". Anchoring the reason
+ * to the first block keeps it at the top of the article with a normal thread.
+ *
+ * @param string $content Post content.
+ * @param int    $note_id Note (comment) ID.
+ * @return string Content, unchanged when it has no block to anchor to.
+ */
+function pgds_workflow_anchor_note( $content, $note_id ) {
+	if ( ! $note_id || ! has_blocks( $content ) ) {
+		return $content;
+	}
+
+	$blocks = parse_blocks( $content );
+	foreach ( $blocks as $index => $block ) {
+		if ( empty( $block['blockName'] ) ) {
+			continue;
+		}
+		$metadata = isset( $block['attrs']['metadata'] ) && is_array( $block['attrs']['metadata'] ) ? $block['attrs']['metadata'] : array();
+		$ids      = isset( $metadata['noteId'] ) ? array_map( 'intval', (array) $metadata['noteId'] ) : array();
+		$ids[]    = (int) $note_id;
+
+		$metadata['noteId']                    = array_values( array_unique( $ids ) );
+		$blocks[ $index ]['attrs']['metadata'] = $metadata;
+
+		return serialize_blocks( $blocks );
+	}
+
+	return $content;
+}
+
+/**
+ * Move an article to draft and record the reason as a Note on its first block.
+ *
+ * @param WP_Post $post   Post.
+ * @param string  $prefix "Trả bài" or "Gỡ bài".
+ * @param string  $reason Reason.
+ * @return true|WP_Error
+ */
+function pgds_workflow_move_to_draft_with_note( WP_Post $post, $prefix, $reason ) {
+	$note_id = pgds_workflow_add_note( $post->ID, $prefix . ': ' . $reason );
+	$update  = array(
+		'ID'          => $post->ID,
+		'post_status' => 'draft',
+	);
+	$content = pgds_workflow_anchor_note( $post->post_content, $note_id );
+	if ( $content !== $post->post_content ) {
+		$update['post_content'] = wp_slash( $content );
+	}
+
+	$result = wp_update_post( $update, true );
+	if ( is_wp_error( $result ) ) {
+		if ( $note_id ) {
+			wp_delete_comment( $note_id, true );
+		}
+		return $result;
+	}
+
+	return true;
+}
+
+/**
  * Approve a pending article (Chờ duyệt → Chờ xuất bản), optionally with a proposed time.
  *
  * @param int    $post_id       Post ID.
@@ -336,20 +399,13 @@ function pgds_workflow_return( $post_id, $reason ) {
 		return $reason;
 	}
 
-	$result = wp_update_post(
-		array(
-			'ID'          => $post->ID,
-			'post_status' => 'draft',
-		),
-		true
-	);
+	$result = pgds_workflow_move_to_draft_with_note( $post, 'Trả bài', $reason );
 	if ( is_wp_error( $result ) ) {
 		return $result;
 	}
 
 	update_post_meta( $post->ID, '_pgds_return_note', $reason );
 	update_post_meta( $post->ID, '_pgds_returned_by', get_current_user_id() );
-	pgds_workflow_add_note( $post->ID, 'Trả bài: ' . $reason );
 
 	return true;
 }
@@ -378,20 +434,13 @@ function pgds_workflow_unpublish( $post_id, $reason ) {
 		return $reason;
 	}
 
-	$result = wp_update_post(
-		array(
-			'ID'          => $post->ID,
-			'post_status' => 'draft',
-		),
-		true
-	);
+	$result = pgds_workflow_move_to_draft_with_note( $post, 'Gỡ bài', $reason );
 	if ( is_wp_error( $result ) ) {
 		return $result;
 	}
 
 	update_post_meta( $post->ID, '_pgds_unpublished_note', $reason );
 	update_post_meta( $post->ID, '_pgds_unpublished_by', get_current_user_id() );
-	pgds_workflow_add_note( $post->ID, 'Gỡ bài: ' . $reason );
 
 	return true;
 }

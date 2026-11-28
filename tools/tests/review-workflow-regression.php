@@ -197,6 +197,8 @@ try {
 	$assert( '' === $meta( $article, '_pgds_approved_by' ), 'Bị trả lại: returning clears the approval' );
 	$article_notes = $notes( $article );
 	$assert( 1 === count( $article_notes ) && str_contains( $article_notes[0]->comment_content, 'Sa-pô quá dài' ) && 0 === (int) $article_notes[0]->comment_parent, 'Bị trả lại: the reason is added as a post-level Note' );
+	$first_block = parse_blocks( get_post( $article )->post_content )[0] ?? array();
+	$assert( $article_notes && in_array( (int) $article_notes[0]->comment_ID, array_map( 'intval', (array) ( $first_block['attrs']['metadata']['noteId'] ?? array() ) ), true ), 'Bị trả lại: the reason Note is anchored to the first block, so Gutenberg shows it as a normal thread' );
 	$result = pgds_workflow_return( $article, 'Lần nữa.' );
 	$assert( is_wp_error( $result ) && 'pgds_workflow_invalid_state' === $result->get_error_code(), 'Bị trả lại: a draft cannot be returned again' );
 
