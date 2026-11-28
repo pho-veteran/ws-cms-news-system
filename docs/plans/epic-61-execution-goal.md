@@ -17,7 +17,8 @@ NGUỒN SỰ THẬT (đọc trên branch dev, không tự suy ra khác):
 - Kế hoạch: docs/plans/admin-cms-redesign.md (D1–D13; trạng thái mục 4; route mục 5; màn hình mục 6; phase mục 7; rủi ro mục 8)
 - Rà soát rủi ro: docs/plans/admin-cms-migration-audit.md (mục 0 ghi rủi ro nào còn hiệu lực)
 - Design system: DESIGN.md, PRODUCT.md, .impeccable/design.json
-- Mockup tham chiếu bố cục: docs/mockups/cms-admin/index.html (route và vai trò ghi trong từng issue)
+- Mockup: docs/mockups/cms-admin/index.html (route và vai trò ghi trong từng issue). Màn hình PGDS tự dựng phải GIỐNG mockup, không chỉ tham khảo.
+- Guard giao diện: docs/plans/cms-visual-parity.md (ma trận màn hình S1–S11, checklist, giá trị đo, khác biệt được phép A1–A7)
 - Từng sub-issue: "Việc cần làm", "Xong khi", "Kiểm chứng", "Artifacts"
 
 BRANCH:
@@ -38,14 +39,17 @@ QUY TRÌNH CHO MỖI SUB-ISSUE:
 4. Kiểm chứng giao diện bằng Codex browser use (brief gửi Codex gồm: URL local, tài khoản, các bước của "Xong khi", route mockup cần so):
    - Tạo 3 tài khoản thử bằng WP-CLI trong container: pv_test (pgds_reporter), btv_test (editor), qtv_test (administrator). Mật khẩu chỉ nằm trong container, không commit.
    - Codex đi từng luồng theo từng vai trò, chụp ảnh 1440x900 và 390x844, trả pass/fail từng bước. Fail thì Kiro sửa rồi gửi Codex kiểm lại; không tự đánh dấu xong.
+   - Với #64, #65, #66 (chỉ S11), #67: brief phải có phần "Đối chiếu mockup" theo docs/plans/cms-visual-parity.md cho đúng các dòng S của phase đó: Codex chụp mockup và màn hình thật cạnh nhau ở cả hai viewport, đi checklist, đo giá trị ở mục 5, chạy impeccable detect --cdp nếu được, và trả bảng Đối chiếu mockup. Khác biệt không có trong A1–A7 là FAIL. Kiro không tự thêm khác biệt được phép: hỏi người dùng.
+   - #64 thêm tools/tests/admin-design-tokens-regression.php (mục 6 của guard); phase sau cập nhật test này khi thêm token hoặc CSS.
 5. semantic_reviewer review diff; sửa phát hiện nghiêm trọng. validation kiểm PR so với issue.
 6. Mở PR vào `dev`: tiêu đề `feat(pgds): ...` theo .github/pull_request_template.md, ghi "Closes #<số>", đính kèm bằng chứng (lệnh test + kết quả, ảnh Codex theo vai trò). CI phải xanh.
-7. Merge PR vào `dev` (squash) khi CI xanh, Codex pass, review không còn lỗi nghiêm trọng. Không cần hỏi người dùng cho bước này.
+7. Merge PR vào `dev` (squash) khi CI xanh, Codex pass cả bước chức năng lẫn bảng Đối chiếu mockup (không còn dòng FAIL), review không còn lỗi nghiêm trọng. Không cần hỏi người dùng cho bước này. PR đính kèm cặp ảnh mock/real.
 8. Tick checklist trong sub-issue và cập nhật tiến độ trong EPIC.
 
 NGHIỆM THU EPIC TRÊN DEV (sau khi #62–#68 đã merge):
 - Dựng local từ `dev` sạch, chạy toàn bộ tools/tests/.
 - Giao Codex một lượt nghiệm thu đầu-cuối cho cả 3 vai trò: PV viết và gửi duyệt; BTV trả bài có lý do, PV sửa và gửi lại; BTV duyệt kèm giờ đăng đề xuất; QTV lên lịch và xuất bản; BTV sửa bài đang hiển thị và gỡ bài; QTV xuất bản lại; BTV xuất bản Lời Phật dạy; QTV thêm thành viên, đổi vai trò, khóa tài khoản; kiểm tra màn hình mặc định của WordPress bị ẩn với PV/BTV; trang Tòa soạn có Thông báo và Lịch xuất bản; menu con trạng thái và drawer trên điện thoại. Mỗi bước có ảnh và pass/fail.
+- Giao Codex một lượt Đối chiếu mockup đầy đủ S1–S11 trong docs/plans/cms-visual-parity.md trên `dev`, cả ba vai trò, cả hai viewport. Mọi dòng phải PASS hoặc ALLOWED.
 - Mở PR `dev` → `main` (merge commit, không squash), mô tả gồm danh sách PR đã merge, kết quả test, báo cáo nghiệm thu Codex.
 - DỪNG và báo người dùng vào duyệt. Không merge PR này: merge vào main sẽ deploy theme lên production.
 
@@ -58,7 +62,8 @@ RÀNG BUỘC AN TOÀN:
 
 HOÀN THÀNH KHI:
 - #62–#68 đều đóng bởi PR đã merge vào `dev`, CI xanh trên `dev`.
-- Báo cáo nghiệm thu Codex trên `dev` pass cho đủ PV, BTV, QTV.
+- Báo cáo nghiệm thu Codex trên `dev` pass cho đủ PV, BTV, QTV, gồm bảng Đối chiếu mockup S1–S11 không còn dòng FAIL.
+- tools/tests/admin-design-tokens-regression.php chạy xanh trong CI.
 - docs/huongdansudungadmin.md được viết lại theo hệ thống mới (#68).
 - PR `dev` → `main` đã mở, CI xanh, và người dùng đã được báo để duyệt. EPIC #61 chỉ đóng sau khi người dùng merge vào `main`.
 ```
