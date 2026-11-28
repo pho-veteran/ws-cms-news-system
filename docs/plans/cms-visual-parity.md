@@ -45,7 +45,7 @@ WP URL dùng cùng khóa trạng thái với mockup (`draft`, `returned`, `pendi
 
 **S1 Sidebar và topbar**
 - Sidebar trắng 240px, viền phải 1px n-200; trên cùng logo vuông đen 32px chữ "PG" và tên "Tòa soạn PGDS"; dưới cùng khối tài khoản (tên, vai trò) trên một hairline.
-- Mục menu đúng thứ tự theo vai trò (plan mục 5), cao 36px, icon line 18px, chữ n-600; mục hiện tại nền n-100 chữ gần đen 500.
+- Mục menu đúng thứ tự theo vai trò (plan mục 5), cao 36px, icon 18px (Dashicons được phép, A8), chữ n-600; mục hiện tại nền n-100 chữ gần đen 500.
 - Menu con trạng thái ngay dưới "Bài viết", thụt 21px sau đường dẫn 1px n-200, mục 30px chữ 13px n-500, số đếm 12px canh phải; mục cha không có số.
 - Topbar 56px trắng, hairline dưới; ô tìm 240–420px nền n-50; chuông là icon button 36px, có chấm đỏ 8px khi có thông báo chưa đọc; nút "Viết bài" đen.
 - Không còn admin bar đen, không còn màu xanh/xám đậm của admin WordPress gốc trên màn hình PGDS.
@@ -76,6 +76,7 @@ WP URL dùng cùng khóa trạng thái với mockup (`draft`, `returned`, `pendi
 **S11 Meta box PGDS** (chỉ phần PGDS tự dựng; phần còn lại là Gutenberg gốc)
 - Ô "Đã duyệt" và "Giờ đăng đề xuất" dùng input 36px, viền n-300, bo 6px, nhãn 13px 600; radio "Ngay khi QTV xuất bản" / "Hẹn giờ" tô đen.
 - Khi QTV mở bài có giờ đề xuất, nút gốc của WordPress đọc "Lên lịch" (không đòi khớp chữ "Lên lịch <giờ>" của mockup).
+- Nút "Duyệt" (nút chính, đen), "Trả bài…" và "Gỡ bài" (kiểu danger: chữ đỏ, viền đỏ nhạt) cao 32px, bo 6px. "Trả bài…" và "Gỡ bài" mở ô lý do bắt buộc và hỏi xác nhận trước khi gửi.
 
 ## 4. Khác biệt được phép
 
@@ -88,6 +89,7 @@ WP URL dùng cùng khóa trạng thái với mockup (`draft`, `returned`, `pendi
 | A5 | Các màn hình gốc dưới "Kỹ thuật (wp-admin)" của QTV giữ giao diện WordPress | Ngoài phạm vi refactor giao diện |
 | A6 | Thân trang Tòa soạn và Bài viết là placeholder trong Phase 2 | Phase 3 (#65) mới dựng; S3–S8 kiểm từ #65 |
 | A7 | Khác biệt khử răng cưa chữ / render font giữa file local và WordPress | Không phải khác biệt thiết kế |
+| A8 | Icon menu sidebar và drawer là Dashicons của WordPress thay cho icon nét mảnh của mockup. Vẫn phải cỡ 18px, màu theo chữ của mục (n-600 lúc thường, gần đen khi hover/hiện tại) và không đè lên nhãn | Người dùng duyệt ngày 29/11/2026, khi review Phase 2 (PR #72) |
 
 ## 5. Giá trị đo (trang thật, viewport 1440 trừ khi ghi khác)
 
