@@ -34,6 +34,21 @@ function pgds_auto_approve_reader_comment( $approved, $commentdata ) {
 add_filter( 'pre_comment_approved', 'pgds_auto_approve_reader_comment', 20, 2 );
 
 /**
+ * Never email anyone about editorial Notes.
+ *
+ * Notes (comment type `note`, WordPress 6.9+) are how reporters and editors discuss a draft.
+ * The newsroom is notified inside the admin only (plan D6), so the "Anyone posts a note"
+ * setting under Settings › Discussion is forced off. Core reads this one option both for
+ * the post-author notice and for @mention emails.
+ *
+ * @return string
+ */
+function pgds_disable_notes_email() {
+	return '0';
+}
+add_filter( 'pre_option_wp_notes_notify', 'pgds_disable_notes_email' );
+
+/**
  * Number of comments shown on one reader page.
  *
  * @return int

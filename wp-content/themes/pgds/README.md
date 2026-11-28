@@ -6,7 +6,7 @@ Token-first SCSS (ITCSS), vanilla JS, FastCGI + Redis caching. Built to
 
 ## Requirements
 
-- WordPress 6.4+, PHP 8.1+ (8.3 recommended), MariaDB 10.11, Redis.
+- WordPress 6.9+ (Notes; tested on 7.1.5), PHP 8.1+ (8.3 recommended), MariaDB 10.11, Redis.
 - Node 18+ to build assets (tested on Node 24).
 
 ## Local setup (dev)
