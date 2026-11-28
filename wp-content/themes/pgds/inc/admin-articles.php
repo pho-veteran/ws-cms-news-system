@@ -781,7 +781,7 @@ function pgds_render_articles_page() {
 		<?php if ( 'btv' === $role ) : ?>
 			<label class="pgds-chip-check"><input type="checkbox" name="mine" value="1" data-pgds-autosubmit<?php checked( $filters['mine'] ); ?>> Gửi cho tôi</label>
 		<?php endif; ?>
-		<button type="submit" class="pgds-btn">Lọc</button>
+		<button type="submit" class="pgds-btn screen-reader-text">Lọc</button>
 	</form>
 
 	<?php if ( $searching ) : ?>

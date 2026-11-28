@@ -34,6 +34,17 @@ function pgds_admin_gmt_timestamp( $gmt ) {
 }
 
 /**
+ * When an article last changed, from its site-local modified date (the GMT column stays empty on
+ * unscheduled drafts and pending posts), never in the future.
+ *
+ * @param WP_Post $post Post.
+ * @return int Unix time.
+ */
+function pgds_newsroom_modified_time( WP_Post $post ) {
+	return min( time(), pgds_admin_local_timestamp( $post->post_modified ) );
+}
+
+/**
  * Link to an article's editor (or plain text when the user cannot edit it).
  *
  * @param WP_Post $post Post.
@@ -96,6 +107,7 @@ function pgds_newsroom_notifications( $user_id ) {
 	$role   = pgds_user_workflow_role( $user_id );
 	$since  = time() - PGDS_NOTIFICATION_DAYS * DAY_IN_SECONDS;
 	$after  = gmdate( 'Y-m-d H:i:s', $since );
+	$after_local = wp_date( 'Y-m-d H:i:s', $since ); // post_modified_gmt stays empty on drafts and pending posts.
 	$items  = array();
 	$name   = static function ( $id, $fallback = 'Ban biên tập' ) {
 		return '<b>' . esc_html( pgds_admin_user_name( (int) $id, $fallback ) ) . '</b>';
@@ -117,8 +129,8 @@ function pgds_newsroom_notifications( $user_id ) {
 			'order'            => 'DESC',
 			'date_query'       => array(
 				array(
-					'column' => 'post_modified_gmt',
-					'after'  => $after,
+					'column' => 'post_modified',
+					'after'  => $after_local,
 				),
 			),
 			'suppress_filters' => false,
@@ -132,7 +144,7 @@ function pgds_newsroom_notifications( $user_id ) {
 				$note = pgds_newsroom_reason_note( $post->ID, 'Trả bài' );
 				$add(
 					'returned-' . $post->ID,
-					$note ? pgds_admin_gmt_timestamp( $note->comment_date_gmt ) : pgds_admin_gmt_timestamp( $post->post_modified_gmt ),
+					$note ? pgds_admin_gmt_timestamp( $note->comment_date_gmt ) : pgds_newsroom_modified_time( $post ),
 					'bad',
 					'undo',
 					$name( get_post_meta( $post->ID, '_pgds_returned_by', true ) ) . ' trả bài ' . $link . ': ' . esc_html( (string) get_post_meta( $post->ID, '_pgds_return_note', true ) )
@@ -142,7 +154,7 @@ function pgds_newsroom_notifications( $user_id ) {
 				$note = pgds_newsroom_reason_note( $post->ID, 'Gỡ bài' );
 				$add(
 					'unpublished-' . $post->ID,
-					$note ? pgds_admin_gmt_timestamp( $note->comment_date_gmt ) : pgds_admin_gmt_timestamp( $post->post_modified_gmt ),
+					$note ? pgds_admin_gmt_timestamp( $note->comment_date_gmt ) : pgds_newsroom_modified_time( $post ),
 					'bad',
 					'x',
 					$name( get_post_meta( $post->ID, '_pgds_unpublished_by', true ) ) . ' gỡ bài ' . $link . ' khỏi trang: ' . esc_html( (string) get_post_meta( $post->ID, '_pgds_unpublished_note', true ) )
@@ -160,14 +172,14 @@ function pgds_newsroom_notifications( $user_id ) {
 			case 'future':
 				$add(
 					'future-' . $post->ID,
-					pgds_admin_gmt_timestamp( $post->post_modified_gmt ),
+					pgds_newsroom_modified_time( $post ),
 					'ok',
 					'clock',
 					$link . ' được hẹn đăng lúc ' . esc_html( pgds_admin_time( pgds_admin_local_timestamp( $post->post_date ) ) ) . '.'
 				);
 				break;
 			case 'publish':
-				$add( 'published-' . $post->ID, pgds_admin_gmt_timestamp( $post->post_date_gmt ), 'ok', 'check', $link . ' đã được xuất bản.' );
+				$add( 'published-' . $post->ID, pgds_admin_local_timestamp( $post->post_date ), 'ok', 'check', $link . ' đã được xuất bản.' );
 				break;
 		}
 	}
@@ -182,8 +194,8 @@ function pgds_newsroom_notifications( $user_id ) {
 				'order'            => 'DESC',
 				'date_query'       => array(
 					array(
-						'column' => 'post_modified_gmt',
-						'after'  => $after,
+						'column' => 'post_modified',
+						'after'  => $after_local,
 					),
 				),
 				'suppress_filters' => false,
@@ -196,10 +208,12 @@ function pgds_newsroom_notifications( $user_id ) {
 			}
 			$add(
 				'submitted-' . $post->ID,
-				pgds_admin_gmt_timestamp( $post->post_modified_gmt ),
+				pgds_newsroom_modified_time( $post ),
 				'',
 				'send',
-				$name( $post->post_author, '—' ) . ( $assignee ? ' gửi bài ' . $link_unused = '' : '' ) . ( $assignee ? pgds_newsroom_post_link( $post ) . ' cho bạn.' : ' gửi duyệt ' . pgds_newsroom_post_link( $post ) . ' (Ban biên tập).' )
+				$assignee
+					? $name( $post->post_author, '—' ) . ' gửi bài ' . pgds_newsroom_post_link( $post ) . ' cho bạn.'
+					: $name( $post->post_author, '—' ) . ' gửi duyệt ' . pgds_newsroom_post_link( $post ) . ' (Ban biên tập).'
 			);
 		}
 	}
@@ -415,15 +429,6 @@ function pgds_newsroom_cards( $role, $user_id ) {
 	if ( 'pv' === $role ) {
 		$returned = pgds_newsroom_queue( 'returned', $user_id );
 		$drafts   = pgds_newsroom_queue( 'draft', $user_id );
-		$waiting  = pgds_newsroom_queue(
-			'pending',
-			$user_id,
-			5,
-			array(
-				'meta_query'  => array(),
-				'post_status' => 'pending',
-			)
-		);
 		// "Đã gửi, đang chờ" covers both Chờ duyệt and Chờ xuất bản.
 		$waiting  = new WP_Query(
 			array(

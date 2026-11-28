@@ -40,7 +40,6 @@ function pgds_admin_pages() {
 			'title'      => 'Thành viên',
 			'capability' => 'manage_options',
 			'icon'       => 'dashicons-groups',
-			// Away from 5-8, which pgds_register_editorial_surface_menus() writes directly.
 			'position'   => 72,
 		),
 	);

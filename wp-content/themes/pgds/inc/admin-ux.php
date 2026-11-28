@@ -10,35 +10,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Replace the generic Posts entry with four top-level editorial workflows.
- */
-function pgds_register_editorial_surface_menus() {
-	global $menu, $submenu;
-
-	foreach ( $menu as $index => $item ) {
-		if ( isset( $item[2] ) && 'edit.php' === $item[2] ) {
-			unset( $menu[ $index ] );
-		}
-	}
-	unset( $submenu['edit.php'] );
-
-	$position = 5;
-	foreach ( pgds_editorial_surfaces() as $surface => $definition ) {
-		$menu[ (string) $position ] = array(
-			esc_html( $definition['label'] ),
-			'edit_posts',
-			'edit.php?post_type=post&pgds_surface=' . rawurlencode( $surface ),
-			esc_html( $definition['label'] ),
-			'menu-top menu-icon-post',
-			'menu-posts-' . $surface,
-			$definition['icon'],
-		);
-		++$position;
-	}
-}
-add_action( 'admin_menu', 'pgds_register_editorial_surface_menus', 998 );
-
-/**
  * Place account management immediately before Appearance in the admin navigation.
  *
  * @param string[] $menu_order Menu slugs in display order.
