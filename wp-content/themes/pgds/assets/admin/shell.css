@@ -74,6 +74,9 @@ body.pgds-shell:not(.block-editor-page) {
 body.pgds-shell:not(.block-editor-page) #wpadminbar { display: none; }
 html.wp-toolbar:has(body.pgds-shell:not(.block-editor-page)) { padding-top: 0; }
 body.pgds-shell:not(.block-editor-page) :focus-visible { outline: none; box-shadow: var(--pgds-focus-ring); }
+.pgds-search input[type="search"]::placeholder { color: var(--pgds-n-500); opacity: 1; }
+/* PGDS screens end at the content; WordPress's credit and version footer is not part of the shell. */
+body.pgds-shell:not(.block-editor-page) #wpfooter { display: none; }
 body.pgds-shell #collapse-menu { display: none; }
 body.pgds-shell #wpbody-content { padding-bottom: 40px; }
 body.pgds-shell:not(.block-editor-page) #wpcontent { padding-left: 0; }
@@ -96,8 +99,9 @@ body.pgds-shell:not(.block-editor-page) #adminmenuwrap,
 body.pgds-shell:not(.block-editor-page) #adminmenu {
 	background: var(--pgds-n-0);
 }
-body.pgds-shell:not(.block-editor-page) #adminmenuback { border-right: 1px solid var(--pgds-n-200); }
-body.pgds-shell:not(.block-editor-page) #adminmenuwrap { padding: 20px 12px 16px; box-sizing: border-box; }
+/* The hairline sits inside the 240px rail (x=239) over the full height, under the topbar row too. */
+body.pgds-shell:not(.block-editor-page) #adminmenuwrap { border-right: 1px solid var(--pgds-n-200); }
+body.pgds-shell:not(.block-editor-page) #adminmenuwrap { padding: 20px 12px 16px; box-sizing: border-box; overflow-x: hidden; }
 body.pgds-shell:not(.block-editor-page) #adminmenu { margin: 0; padding: 0; width: auto; }
 /* Full-height rail: the account group and the account block sit at the bottom (mockup .nav-bottom). */
 @media (min-width: 861px) {
@@ -131,10 +135,10 @@ body.pgds-shell #adminmenu li.pgds-ic div.wp-menu-image br { display: none; }
 #adminmenu li.pgds-ic-users { --pgds-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3.5'/%3E%3Cpath d='M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5'/%3E%3Cpath d='M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.6.8 2.6 2.6 3 5.2'/%3E%3C/svg%3E"); }
 #adminmenu li.pgds-ic-user { --pgds-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c1-4 4.3-6 8-6s7 2 8 6'/%3E%3C/svg%3E"); }
 #adminmenu li.pgds-ic-tool { --pgds-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1'/%3E%3C/svg%3E"); }
-.pgds-brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 20px; }
+.pgds-brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 20px; margin-bottom: 4px; line-height: 1.43; }
 .pgds-brand__mark { width: 32px; height: 32px; border-radius: var(--pgds-r-md); background: var(--pgds-n-900); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; }
 .pgds-brand__name { display: block; font-weight: 600; font-size: 15px; line-height: 1.2; color: var(--pgds-n-900); }
-.pgds-brand__sub { display: block; font-size: var(--pgds-fs-xs); color: var(--pgds-n-500); }
+.pgds-brand__sub { display: block; font-size: var(--pgds-fs-xs); line-height: 1.43; color: var(--pgds-n-500); }
 
 body.pgds-shell #adminmenu li.menu-top { margin: 0 0 2px; border: 0; min-height: 0; }
 body.pgds-shell #adminmenu li.wp-menu-separator { height: 1px; margin: 12px 4px; background: var(--pgds-n-200); }
@@ -180,7 +184,14 @@ body.pgds-shell #adminmenu .wp-submenu {
 }
 body.pgds-shell #adminmenu .wp-submenu a { color: var(--pgds-n-600); border-radius: var(--pgds-r-md); padding: 6px 10px; font-size: var(--pgds-fs-sm); }
 body.pgds-shell #adminmenu .wp-submenu a:hover,
-body.pgds-shell #adminmenu .wp-submenu a:focus { color: var(--pgds-n-900); background: var(--pgds-n-100); box-shadow: none; }
+body.pgds-shell #adminmenu .wp-submenu a:focus { color: var(--pgds-n-900); background: var(--pgds-n-100); }
+/* WordPress marks focused menu links with an inset bar, even after a tap; PGDS shows the ring on keyboard focus only. */
+body.pgds-shell #adminmenu a:focus,
+body.pgds-shell #adminmenu li > a.menu-top:focus { box-shadow: none; outline: none; }
+body.pgds-shell #adminmenu a:focus-visible,
+body.pgds-shell #adminmenu li > a.menu-top:focus-visible { box-shadow: var(--pgds-focus-ring); }
+/* The rail never shows fly-outs (mockup has none): only the open sub-menu is drawn, inline. */
+body.pgds-shell:not(.block-editor-page) #adminmenu li:not(#toplevel_page_pgds-articles):not(.wp-has-current-submenu) .wp-submenu { display: none !important; }
 body.pgds-shell #adminmenu .wp-has-current-submenu .wp-submenu,
 body.pgds-shell #adminmenu .wp-has-current-submenu.opensub .wp-submenu { position: static; border: 0; box-shadow: none; padding: 2px 0 6px 12px; margin: 2px 0 6px 21px; border-left: 1px solid var(--pgds-n-200); border-radius: 0; }
 body.pgds-shell #adminmenu .wp-submenu li.current a,
@@ -192,7 +203,7 @@ body.pgds-shell #adminmenu #toplevel_page_pgds-articles .wp-submenu {
 	display: block;
 	top: auto !important;
 	left: auto !important;
-	margin: 2px 0 6px 21px !important;
+	margin: 4px 0 6px 21px !important;
 	padding: 0 0 0 12px !important;
 	border: 0;
 	border-left: 1px solid var(--pgds-n-200);
@@ -221,11 +232,11 @@ body.pgds-shell #adminmenu #toplevel_page_pgds-articles .wp-submenu li.current .
 body.pgds-shell #adminmenu #toplevel_page_pgds-articles.wp-has-current-submenu:has(.wp-submenu li.current:not(.wp-first-item)) > a.menu-top { background: transparent; font-weight: 400; color: var(--pgds-n-600); }
 
 /* Account block */
-.pgds-me { display: flex; align-items: center; gap: 10px; margin: 12px 0 0 !important; padding: 12px 8px 0; border-top: 1px solid var(--pgds-n-200); }
+body.pgds-shell #adminmenu li.pgds-me { display: flex; align-items: center; gap: 10px; margin: 8px 0 0 !important; padding: 12px 8px 0; border-top: 1px solid var(--pgds-n-200); line-height: 1.43; }
 .pgds-avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--pgds-n-100); color: var(--pgds-n-700); display: grid; place-items: center; font-size: 11px; font-weight: 700; flex: none; }
 .pgds-me__text { display: grid; min-width: 0; }
 .pgds-me__name { font-size: var(--pgds-fs-sm); font-weight: 600; line-height: 1.2; color: var(--pgds-n-900); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pgds-me__role { font-size: var(--pgds-fs-xs); color: var(--pgds-n-500); }
+.pgds-me__role { font-size: var(--pgds-fs-xs); line-height: 1.43; color: var(--pgds-n-500); }
 
 /* ---------- Topbar ---------- */
 .pgds-topbar {
@@ -246,8 +257,10 @@ body.pgds-shell #adminmenu #toplevel_page_pgds-articles.wp-has-current-submenu:h
 .pgds-search { position: relative; flex: 0 1 420px; min-width: 240px; margin: 0; }
 .pgds-search .pgds-i { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--pgds-n-500); width: 16px; height: 16px; }
 .pgds-search input[type="search"] {
+	box-sizing: border-box;
 	width: 100%;
 	height: 36px;
+	min-height: 0;
 	margin: 0;
 	padding: 0 12px 0 34px;
 	border: 1px solid var(--pgds-n-200);
@@ -260,6 +273,7 @@ body.pgds-shell #adminmenu #toplevel_page_pgds-articles.wp-has-current-submenu:h
 .pgds-search input[type="search"]:focus { border-color: var(--pgds-n-200); box-shadow: var(--pgds-focus-ring); outline: none; }
 .pgds-icon-btn {
 	position: relative;
+	box-sizing: border-box;
 	display: grid;
 	place-items: center;
 	width: 36px;
@@ -406,10 +420,10 @@ dialog.pgds-modal::backdrop { background: var(--pgds-backdrop); }
 	body.pgds-shell #adminmenu .wp-has-current-submenu .wp-submenu { display: block !important; position: static !important; }
 	body.pgds-shell #adminmenu a.menu-top { height: auto; }
 	.pgds-menu-btn { display: grid; }
-	.pgds-topbar { flex-wrap: wrap; padding: 10px 16px; row-gap: 10px; }
+	.pgds-topbar { flex-wrap: wrap; min-height: 0; padding: 8px 20px; }
 	.pgds-topbar .pgds-search { order: 5; flex: 1 1 100%; min-width: 0; }
 	body.pgds-shell:not(.block-editor-page) #wpbody-content > .wrap,
-	body.pgds-shell:not(.block-editor-page) #wpbody-content > .notice { margin-left: 16px; margin-right: 16px; }
+	body.pgds-shell:not(.block-editor-page) #wpbody-content > .notice { margin-left: 20px; margin-right: 20px; }
 	.pgds-page { padding-top: 20px; }
 }
 @media (prefers-reduced-motion: reduce) {
