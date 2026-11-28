@@ -80,7 +80,9 @@ try {
 		throw new RuntimeException( $editor_id->get_error_message() );
 	}
 	wp_set_current_user( $editor_id );
-	$assert( current_user_can( 'edit_posts' ) && current_user_can( 'publish_posts' ) && current_user_can( 'edit_published_posts' ), 'editors can write, publish and update articles' );
+	$assert( current_user_can( 'edit_posts' ) && current_user_can( 'edit_others_posts' ) && current_user_can( 'edit_published_posts' ) && current_user_can( 'pgds_review_posts' ), 'editors can write, review and update live articles' );
+	$assert( ! current_user_can( 'publish_posts' ), 'editors no longer publish articles (plan D4)' );
+	$assert( current_user_can( 'publish_pgds_teachings' ) && current_user_can( 'publish_pgds_lunar_notes' ), 'editors still publish teachings and lunar notes directly (plan D12)' );
 	foreach ( array( 'publish_pages', 'delete_published_posts', 'create_users', 'edit_users', 'promote_users', 'delete_users', 'manage_options' ) as $cap ) {
 		$assert( ! current_user_can( $cap ), 'editors cannot ' . $cap );
 	}
@@ -183,8 +185,11 @@ try {
 		'categories' => array( $green_living_id ),
 		'meta'       => array( '_pgds_primary_cat' => $green_living_id ),
 	) );
+	$refused = rest_do_request( $publish_other_category );
+	$assert( 403 === $refused->get_status() && 'publish' !== get_post_status( $classification_draft ), 'REST refuses to let an editor publish an article' );
+	wp_set_current_user( $administrators[0] );
 	$published_elsewhere = rest_do_request( $publish_other_category );
-	$assert( 200 === $published_elsewhere->get_status() && 'publish' === get_post_status( $classification_draft ), 'REST lets an editor publish the classified draft' );
+	$assert( 200 === $published_elsewhere->get_status() && 'publish' === get_post_status( $classification_draft ), 'REST lets the newsroom administrator publish the classified draft' );
 	$assert( array( $green_living_id ) === wp_get_post_categories( $classification_draft ), 'publishing under Green Living does not attach Tin Phat su' );
 	wp_set_current_user( $administrators[0] );
 	$response = $rest_save( array( 'status' => 'publish' ) );
