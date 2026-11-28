@@ -38,6 +38,7 @@ $pgds_modules = array(
 	'inc/seo-schema.php',    // VideoObject + NewsMediaOrganization + video sitemap
 	'inc/admin-ux.php',      // admin columns, editorial UX
 	'inc/admin-shell.php',   // newsroom shell: role menus, route guard, topbar, drawer
+	'inc/admin-members.php', // Thành viên: roles, lock/unlock, add members, activation links
 	'inc/customizer.php',    // editorial/legal footer info (§13 go-live gate)
 	'inc/cli-import.php',    // WP-CLI import (only loaded when WP_CLI)
 );
