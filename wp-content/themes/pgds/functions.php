@@ -29,6 +29,7 @@ $pgds_modules = array(
 	'inc/editorial-surfaces.php', // four admin workflows over the shared post model
 	'inc/meta-fields.php',   // custom field + meta box (no ACF)
 	'inc/editorial-roles.php',
+	'inc/editorial-workflow.php', // two-step review: workflow meta, approve/return/take-down
 	'inc/template-tags.php', // display helpers
 	'inc/comments.php',      // reader-comment approval and presentation
 	'inc/query-blocks.php',  // query for the 11 front-page blocks + dedup

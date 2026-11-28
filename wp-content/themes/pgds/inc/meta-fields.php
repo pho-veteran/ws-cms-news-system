@@ -1946,7 +1946,7 @@ function pgds_register_teaching_meta() {
 					return user_can( $user_id, 'edit_post', $post_id );
 				}
 
-				return user_can( $user_id, 'edit_posts' );
+				return user_can( $user_id, 'edit_pgds_teachings' );
 			},
 		)
 	);

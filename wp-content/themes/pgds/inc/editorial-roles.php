@@ -1,15 +1,18 @@
 <?php
 /**
- * Editorial roles for drafting, publishing articles, and administering the newsroom.
+ * Editorial roles for drafting, reviewing and publishing articles, and administering the newsroom.
  *
  * The publish restriction is applied at runtime through `user_has_cap` rather than by
  * rewriting the stored editor/author roles, so it needs no migration, cannot drift from
  * this file, and disappears cleanly if the theme is switched off.
  *
- * WordPress already turns the editor's primary button into "Gửi duyệt" (Submit for
- * Review) for any user without `publish_posts`, and core converts a publish request from
- * such a user to `pending`; this module only has to remove the capability. Moderating
- * comments and managing one's own media stay available (pgds_map_editorial_meta_caps()).
+ * Phóng viên writes and submits, Biên tập viên reviews and keeps live articles up to date,
+ * Quản trị viên publishes and schedules (plan D3, D4). WordPress already turns the editor's
+ * primary button into "Gửi duyệt" (Submit for Review) for any user without `publish_posts`,
+ * and core converts a publish request from such a user to `pending`; this module only has
+ * to remove the capability. editorial-workflow.php keeps an editor's update of a live
+ * article from becoming a submission. Moderating comments and managing one's own media
+ * stay available (pgds_map_editorial_meta_caps()).
  *
  * A post is accepted into "Chờ duyệt", and kept there, only while the title, sapo, body
  * and category are all present (the feedback's step 2). The block editor is checked over
@@ -132,8 +135,15 @@ function pgds_publishing_capabilities() {
 }
 
 /**
- * Editors retain WordPress's article publishing rights. Page publishing and deleting
- * published content require the administrator capability.
+ * Editors review and update articles but no longer publish them (plan D3, D4): they keep
+ * `edit_published_posts` and lose `publish_posts`, which only administrators hold. Page
+ * publishing and deleting published content require the administrator capability.
+ *
+ * Granted at runtime:
+ *   - `pgds_review_posts` to editors and administrators (review queue, approve, return,
+ *     take down; editorial-workflow.php).
+ *   - The own capabilities of Lời Phật dạy and the lunar calendar (cpt-tax.php) to editors
+ *     and administrators, so editors still publish and schedule those directly (D12).
  *
  * @param array<string,bool> $allcaps All capabilities of the user.
  * @param string[]           $caps Required capabilities.
@@ -142,21 +152,54 @@ function pgds_publishing_capabilities() {
  * @return array<string,bool>
  */
 function pgds_restrict_publishing_caps( $allcaps, $caps, $args, $user ) {
-	if ( ! is_array( $allcaps ) || ! empty( $allcaps['manage_options'] ) ) {
+	unset( $caps, $args );
+
+	if ( ! is_array( $allcaps ) ) {
 		return $allcaps;
 	}
 
-	$restricted = pgds_publishing_capabilities();
-	if ( in_array( 'editor', $user->roles, true ) ) {
-		$restricted = array_diff( $restricted, array( 'publish_posts', 'edit_published_posts' ) );
+	$is_admin  = ! empty( $allcaps['manage_options'] );
+	$is_editor = $user instanceof WP_User && in_array( 'editor', (array) $user->roles, true );
+	$role_caps = $allcaps;
+
+	if ( ! $is_admin ) {
+		$restricted = pgds_publishing_capabilities();
+		if ( $is_editor ) {
+			$restricted = array_diff( $restricted, array( 'edit_published_posts' ) );
+		}
+		foreach ( $restricted as $cap ) {
+			$allcaps[ $cap ] = false;
+		}
 	}
-	foreach ( $restricted as $cap ) {
-		$allcaps[ $cap ] = false;
+
+	if ( $is_admin || $is_editor ) {
+		$allcaps['pgds_review_posts'] = true;
+		foreach ( pgds_direct_publish_capability_map() as $type_cap => $post_cap ) {
+			$source               = 'publish_posts' === $post_cap ? $role_caps : $allcaps;
+			$allcaps[ $type_cap ] = ! empty( $source[ $post_cap ] );
+		}
 	}
 
 	return $allcaps;
 }
 add_filter( 'user_has_cap', 'pgds_restrict_publishing_caps', 10, 4 );
+
+/**
+ * Primitive capabilities of the directly published post types, mapped to the article
+ * capability whose value they copy.
+ *
+ * @return array<string,string>
+ */
+function pgds_direct_publish_capability_map() {
+	$map = array();
+	foreach ( array( 'pgds_teachings', 'pgds_lunar_notes' ) as $plural ) {
+		foreach ( array( 'edit', 'edit_others', 'edit_private', 'edit_published', 'publish', 'read_private', 'delete', 'delete_others', 'delete_private', 'delete_published' ) as $action ) {
+			$map[ $action . '_' . $plural ] = $action . '_posts';
+		}
+	}
+
+	return $map;
+}
 
 /**
  * Keep two everyday tasks that core ties to `edit_published_*` but that do not change an
@@ -493,8 +536,8 @@ add_action( 'wp_ajax_inline-save', 'pgds_ajax_validate_pending_submission', 1 );
  * so the classic form is judged on the values it has just stored, and it re-reads the
  * status because an earlier callback may already have reverted the post.
  *
- * Limited to logged-in accounts that cannot publish: the rule is about what a reporter
- * hands to the publisher, not about system writes (cron, WP-CLI) or the reviewer.
+ * Limited to logged-in accounts that do not review: the rule is about what a reporter
+ * hands to the reviewer, not about system writes (cron, WP-CLI) or the reviewers themselves.
  *
  * @param int          $post_id     Post ID.
  * @param WP_Post      $post        Post object.
@@ -510,7 +553,7 @@ function pgds_enforce_pending_completeness( $post_id, $post, $update, $post_befo
 	if ( 'pending' !== get_post_status( $post_id ) ) {
 		return;
 	}
-	if ( ! get_current_user_id() || current_user_can( 'publish_posts' ) ) {
+	if ( ! get_current_user_id() || current_user_can( 'pgds_review_posts' ) ) {
 		return;
 	}
 	if ( ! pgds_pending_submission_errors_for_post( $post_id ) ) {
@@ -529,16 +572,16 @@ function pgds_enforce_pending_completeness( $post_id, $post, $update, $post_befo
 add_action( 'wp_after_insert_post', 'pgds_enforce_pending_completeness', 20, 4 );
 
 /* ===========================================================================
- * Review queue for accounts that publish.
+ * Review queue for reviewers (editors and administrators).
  * ======================================================================== */
 
 /**
- * Show a pending-count bubble on each editorial menu for the account that publishes.
+ * Show a pending-count bubble on each editorial menu for reviewers.
  */
 function pgds_pending_menu_bubbles() {
 	global $menu;
 
-	if ( ! current_user_can( 'publish_posts' ) || ! is_array( $menu ) ) {
+	if ( ! current_user_can( 'pgds_review_posts' ) || ! is_array( $menu ) ) {
 		return;
 	}
 
@@ -570,10 +613,10 @@ function pgds_pending_menu_bubbles() {
 add_action( 'admin_menu', 'pgds_pending_menu_bubbles', 999 );
 
 /**
- * Register the "Bài chờ duyệt" dashboard widget for the account that publishes.
+ * Register the "Bài chờ duyệt" dashboard widget for reviewers.
  */
 function pgds_register_pending_dashboard_widget() {
-	if ( ! current_user_can( 'publish_posts' ) ) {
+	if ( ! current_user_can( 'pgds_review_posts' ) ) {
 		return;
 	}
 
