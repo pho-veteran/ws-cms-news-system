@@ -1,5 +1,5 @@
 /*
- * Tòa soạn PGDS admin shell: navigation drawer (≤860px), "Viết bài" type menu, brand block.
+ * Tòa soạn PGDS admin shell: navigation drawer (≤960px), "Viết bài" type menu, brand block.
  * Vanilla ES2020, no build step, no @wordpress/* imports.
  */
 ( () => {
@@ -9,7 +9,29 @@
 	const wrap = document.getElementById( 'adminmenuwrap' );
 	const menuButton = document.querySelector( '.pgds-menu-btn' );
 	const scrim = document.querySelector( '.pgds-nav-scrim' );
-	const narrow = window.matchMedia( '(max-width: 860px)' );
+	// 960px is WordPress's fold breakpoint: at or below it the rail is the off-canvas drawer.
+	const narrow = window.matchMedia( '(max-width: 960px)' );
+	const phone = window.matchMedia( '(max-width: 782px)' );
+
+	/*
+	 * WordPress's icon rail never applies to the PGDS shell. Its script adds `auto-fold` on the body when the
+	 * screen reaches its ≤782px responsive mode and leaves it there after a resize, which folds the 240px rail
+	 * (or the drawer) to icons at 783–960px; `folded` comes from the hidden collapse button. Both go, except
+	 * `auto-fold` at ≤782px where WordPress's own responsive menu rules expect it.
+	 */
+	const unfold = () => {
+		if ( body.classList.contains( 'folded' ) ) {
+			body.classList.remove( 'folded' );
+		}
+		if ( ! phone.matches && body.classList.contains( 'auto-fold' ) ) {
+			body.classList.remove( 'auto-fold' );
+		}
+	};
+	if ( ! body.classList.contains( 'block-editor-page' ) ) {
+		unfold();
+		new window.MutationObserver( unfold ).observe( body, { attributes: true, attributeFilter: [ 'class' ] } );
+		phone.addEventListener( 'change', unfold );
+	}
 
 	/* Brand block above the menu. */
 	if ( wrap && ! wrap.querySelector( '.pgds-brand' ) ) {

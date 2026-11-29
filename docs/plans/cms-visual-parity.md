@@ -51,8 +51,8 @@ WP URL dùng cùng khóa trạng thái với mockup (`draft`, `returned`, `pendi
 - Không còn admin bar đen, không còn màu xanh/xám đậm của admin WordPress gốc trên màn hình PGDS.
 
 **S2 Drawer**
-- Sidebar ẩn, nút menu 36px đầu topbar; mở ra drawer `min(300px, 86vw)` từ trái, đủ nhãn và menu con có số, đổ bóng Overlay trên scrim `rgba(0,0,0,.45)`, góc vuông sát mép.
-- Topbar xuống dòng: hàng 1 nút menu, chuông, "Viết bài"; hàng 2 ô tìm full width.
+- Sidebar ẩn ở ≤960px (mốc gập menu của WordPress), nút menu 36px đầu topbar; mở ra drawer `min(300px, 86vw)` từ trái, đủ nhãn và menu con có số, đổ bóng Overlay trên scrim `rgba(0,0,0,.45)`, góc vuông sát mép. Trên 960px luôn là rail 240px đủ nhãn, mỗi mục menu con một dòng.
+- Topbar 861–960px: nút menu đầu hàng rồi một hàng như cũ. ≤860px xuống dòng: hàng 1 nút menu, chuông, "Viết bài"; hàng 2 ô tìm full width.
 
 **S3–S5 Danh sách bài**
 - Tiêu đề trang là tên trạng thái (24px 700). Không có tab trạng thái trên trang.
