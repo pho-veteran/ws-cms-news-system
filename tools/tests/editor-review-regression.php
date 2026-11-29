@@ -3,12 +3,13 @@
  * Editor configuration and meta-box review regressions (EPIC #61, Phase 4). Run through WP-CLI:
  * wp eval-file tools/tests/editor-review-regression.php
  *
- * Blocks per article type (the five E-magazine patterns stay insertable); for each of the
- * four article types: PV creates and submits, BTV approves with a proposed time, QTV
- * publishes, and the sa-pô reaches the meta description; the review controls of the PGDS
- * meta box per role and status; the editor page over HTTP (review section, reason dialog,
- * trimmed panels, the proposed time handed to QTV's editor without touching post_date).
- * All fixtures are removed on exit.
+ * Blocks per article type (the five E-magazine patterns stay insertable, and are offered
+ * over REST on E-magazine articles only); for each of the four article types: PV creates and
+ * submits, BTV approves with a proposed time, QTV publishes, and the sa-pô reaches the meta
+ * description; the review controls of the PGDS meta box per role and status, the footer
+ * workflow forms and reason dialogs, the reporter's "Gửi cho"; the editor page over HTTP
+ * (review section, reason dialog before the script, trimmed panels, the proposed time handed
+ * to QTV's editor without touching post_date). All fixtures are removed on exit.
  */
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -126,6 +127,35 @@ $controls = static function ( $post_id ) {
 	return (string) ob_get_clean();
 };
 
+/* Footer forms of the editor screen of one article. */
+require_once ABSPATH . 'wp-admin/includes/screen.php';
+require_once ABSPATH . 'wp-admin/includes/class-wp-screen.php';
+$forms = static function ( $post_id ) {
+	$previous = $GLOBALS['post'] ?? null;
+	$GLOBALS['post'] = get_post( $post_id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- test fixture.
+	set_current_screen( 'post' );
+	ob_start();
+	pgds_render_review_forms();
+	$html = (string) ob_get_clean();
+	$GLOBALS['current_screen'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- test fixture.
+	$GLOBALS['post']           = $previous; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- test fixture.
+	return $html;
+};
+
+/* Pattern names and category names the editor's REST requests return for one article type. */
+add_filter( 'should_load_remote_block_patterns', '__return_false' );
+$rest_names = static function ( $route, $surface ) {
+	$request = new WP_REST_Request( 'GET', $route );
+	if ( null !== $surface ) {
+		$request->set_header( 'X-PGDS-Surface', $surface );
+	}
+	$response = rest_do_request( $request );
+	if ( $response->is_error() ) {
+		return null;
+	}
+	return array_values( array_filter( array_map( static fn( $item ) => (string) ( $item['name'] ?? '' ), (array) $response->get_data() ) ) );
+};
+
 try {
 	$reporter = $create_user( 'pgds_reporter' );
 	$editor   = $create_user( 'editor' );
@@ -143,11 +173,37 @@ try {
 		$missing = array_diff( $block_names( parse_blocks( $pattern['content'] ) ), $emag_blocks );
 		$assert( ! $missing, sprintf( 'E-magazine can insert pattern %s (missing: %s)', $pattern['name'], implode( ', ', $missing ) ) );
 	}
+
+	/* ---------- E-magazine patterns offered on E-magazine only ---------- */
+	wp_set_current_user( $reporter );
+	$emag_names = static fn( $names ) => is_array( $names ) ? array_values( array_filter( $names, static fn( $name ) => 0 === strpos( $name, 'pgds/emagazine-' ) ) ) : null;
+	$expected   = array_values( array_map( static fn( $pattern ) => $pattern['name'], $patterns ) );
+	sort( $expected );
+	$offered = $emag_names( $rest_names( '/wp/v2/block-patterns/patterns', 'emagazine' ) );
+	if ( is_array( $offered ) ) {
+		sort( $offered );
+	}
+	$assert( 5 === count( $expected ) && $expected === $offered, sprintf( 'the E-magazine editor is offered all five patterns (got %s)', is_array( $offered ) ? implode( ', ', $offered ) : 'error' ) );
+	$assert( in_array( 'pgds/emagazine-chapter-heading', (array) $offered, true ), 'the chapter heading is among the E-magazine patterns' );
+	$assert( in_array( 'pgds-emagazine', (array) $rest_names( '/wp/v2/block-patterns/categories', 'emagazine' ), true ), 'the E-magazine editor gets the PGDS E-magazine category' );
+	foreach ( array( 'article', 'video', 'vietnam-buddhism', null ) as $other ) {
+		$label = null === $other ? 'a request without the article type' : "the $other editor";
+		$names = $rest_names( '/wp/v2/block-patterns/patterns', $other );
+		$assert( is_array( $names ) && array() === $emag_names( $names ), "$label is offered no E-magazine pattern" );
+		$assert( ! in_array( 'pgds-emagazine', (array) $rest_names( '/wp/v2/block-patterns/categories', $other ), true ), "$label has no PGDS E-magazine pattern category" );
+	}
+	$settings = array(
+		'__experimentalBlockPatterns'          => array( array( 'name' => 'pgds/emagazine-pull-quote', 'categories' => array( 'pgds-emagazine' ) ), array( 'name' => 'core/other', 'categories' => array( 'text' ) ) ),
+		'__experimentalBlockPatternCategories' => array( array( 'name' => 'pgds-emagazine' ), array( 'name' => 'text' ) ),
+	);
 	$emag_post = $create_article( $reporter, 'emagazine' );
 	$context   = new WP_Block_Editor_Context( array( 'post' => get_post( $emag_post ) ) );
 	$assert( $emag_blocks === apply_filters( 'allowed_block_types_all', true, $context ), 'an E-magazine article gets the E-magazine block list' );
 	$plain_post = $create_article( $reporter, 'article' );
 	$assert( $article_blocks === apply_filters( 'allowed_block_types_all', true, new WP_Block_Editor_Context( array( 'post' => get_post( $plain_post ) ) ) ), 'an article gets the article block list' );
+	$filtered = pgds_filter_pattern_editor_settings( $settings, new WP_Block_Editor_Context( array( 'post' => get_post( $plain_post ) ) ) );
+	$assert( array( 'core/other' ) === array_column( $filtered['__experimentalBlockPatterns'], 'name' ) && array( 'text' ) === array_column( $filtered['__experimentalBlockPatternCategories'], 'name' ), 'editor settings of an article drop the E-magazine patterns and category' );
+	$assert( $settings === pgds_filter_pattern_editor_settings( $settings, $context ), 'editor settings of an E-magazine article keep them' );
 	$assert( true === apply_filters( 'allowed_block_types_all', true, new WP_Block_Editor_Context( array( 'name' => 'core/edit-site' ) ) ), 'other editors keep every block' );
 	$assert( array( 'discussion-panel', 'template' ) === pgds_trimmed_editor_panels( 'pv' ) && array() === pgds_trimmed_editor_panels( 'qtv' ), 'PV and BTV lose the Discussion and Template panels; QTV keeps them' );
 
@@ -193,33 +249,84 @@ try {
 	$html = $controls( $pending );
 	$assert( str_contains( $html, 'Duyệt bài' ) && str_contains( $html, 'Trả bài…' ) && ! str_contains( $html, 'Gỡ bài…' ), 'BTV on Chờ duyệt: Duyệt bài and Trả bài…' );
 	$assert( str_contains( $html, 'Ngay khi QTV xuất bản' ) && str_contains( $html, 'Hẹn giờ' ) && str_contains( $html, 'Giờ đăng đề xuất' ) && str_contains( $html, 'value="Chưa duyệt"' ), 'BTV on Chờ duyệt: Đã duyệt reads Chưa duyệt, with the publish-time choice' );
-	if ( preg_match( '/data-nonces="([^"]+)"/', $html, $match ) ) {
-		$nonces = json_decode( html_entity_decode( $match[1] ), true );
-		$assert( isset( $nonces['approve'], $nonces['return'] ) && false !== wp_verify_nonce( $nonces['approve'], pgds_workflow_nonce_action( 'approve', $pending ) ) && ! isset( $nonces['unpublish'] ), 'the section carries valid nonces for its own buttons only' );
-	} else {
-		$assert( false, 'the section carries its nonces' );
-	}
+	$assert( ! str_contains( $html, '<form' ) && ! str_contains( $html, ' disabled' ) && ! str_contains( $html, ' readonly>' ), 'BTV on Chờ duyệt: the section has no nested form and the proposal is editable' );
+	$html = $forms( $pending );
+	$assert( 1 === substr_count( $html, 'id="pgds-review-approve-form"' ) && str_contains( $html, 'name="action" value="pgds_approve"' ) && str_contains( $html, 'name="pgds_proposed_date"' ), 'BTV on Chờ duyệt: the approve form posts pgds_approve with the proposed time' );
+	$assert( str_contains( $html, 'action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"' ) && str_contains( $html, 'name="post_id" value="' . $pending . '"' ), 'the workflow forms post the article to admin-post.php' );
+	$assert( 2 === preg_match_all( '/name="_wpnonce" value="([^"]+)"/', $html, $nonce_matches ) && false !== wp_verify_nonce( $nonce_matches[1][0], pgds_workflow_nonce_action( 'approve', $pending ) ) && false !== wp_verify_nonce( $nonce_matches[1][1], pgds_workflow_nonce_action( 'return', $pending ) ), 'the approve and return forms carry valid per-article nonces' );
+	$assert( str_contains( $html, 'id="pgds-review-dialog"' ) && str_contains( $html, '>Trả bài cho tác giả</h2>' ) && str_contains( $html, 'name="action" value="pgds_return"' ) && str_contains( $html, 'name="pgds_reason" required' ), 'Trả bài… opens "Trả bài cho tác giả" with a required reason' );
+	$chips = static fn( $markup ) => preg_match_all( '/data-pgds-chip="([^"]+)"/', $markup, $found ) ? array_map( 'html_entity_decode', $found[1] ) : array();
+	$assert( array( 'Thiếu nguồn ảnh', 'Sa-pô quá dài', 'Cần kiểm tra lại số liệu', 'Tít chưa rõ ý', 'Sai chính tả' ) === $chips( $html ), 'the return dialog offers the mockup\'s five quick reasons' );
+	$assert( (bool) preg_match( '/<button type="submit" class="pgds-btn pgds-btn-danger" data-pgds-review-confirm disabled>Trả bài<\/button>/', $html ) && str_contains( $html, 'data-pgds-dialog-close>Hủy</button>' ), 'the return dialog has Hủy and a danger "Trả bài", disabled until a reason exists' );
 	pgds_workflow_approve( $pending, $proposed );
 	$html = $controls( $pending );
 	$assert( ! str_contains( $html, 'Duyệt bài' ) && str_contains( $html, 'Trả bài…' ) && str_contains( $html, 'Thử editor' ), 'BTV on Chờ xuất bản: only Trả bài…, Đã duyệt names the reviewer' );
-	$assert( str_contains( $html, 'value="' . $proposed . '"' ) && str_contains( $html, ' disabled' ), 'the proposed time shows read-only once approved' );
+	$assert( str_contains( $html, 'value="' . $proposed . '" readonly>' ) && ! str_contains( $html, ' disabled' ) && str_contains( $html, 'aria-readonly="true" data-pgds-readonly' ), 'the proposed time and its radios show read-only (not disabled) once approved' );
+	$assert( ! str_contains( $forms( $pending ), 'pgds-review-approve-form' ), 'no approve form once approved' );
 
 	wp_set_current_user( $admin );
 	$html = $controls( $pending );
 	$assert( ! str_contains( $html, 'Duyệt bài' ) && str_contains( $html, 'Trả bài…' ), 'QTV on Chờ xuất bản: Trả bài…, and publishes with the native button' );
+	$assert( str_contains( $html, 'id="pgds-review-proposed" type="datetime-local" value="' . $proposed . '" readonly>' ) && ! str_contains( $html, ' disabled' ), 'QTV reads the proposed time in a read-only field; it is moved in the native Publish control (D11)' );
 	$live = $create_article( $reporter, 'article', 'publish' );
 	foreach ( array( $editor, $admin ) as $user_id ) {
 		wp_set_current_user( $user_id );
 		$html = $controls( $live );
 		$assert( str_contains( $html, 'Gỡ bài…' ) && ! str_contains( $html, 'Trả bài…' ) && ! str_contains( $html, 'Duyệt bài' ), strtoupper( pgds_user_workflow_role( $user_id ) ) . ' on Đã xuất bản: only Gỡ bài…' );
+		$html = $forms( $live );
+		$assert( str_contains( $html, '>Gỡ bài khỏi trang</h2>' ) && str_contains( $html, 'name="action" value="pgds_unpublish"' ) && array( 'Sai thông tin', 'Vi phạm bản quyền ảnh', 'Theo yêu cầu của nhân vật', 'Trùng bài' ) === $chips( $html ) && str_contains( $html, 'data-pgds-review-confirm disabled>Gỡ bài</button>' ), strtoupper( pgds_user_workflow_role( $user_id ) ) . ' on Đã xuất bản: "Gỡ bài khỏi trang" with four quick reasons and a danger "Gỡ bài"' );
+		$assert( preg_match( '/name="_wpnonce" value="([^"]+)"/', $html, $nonce_match ) && false !== wp_verify_nonce( $nonce_match[1], pgds_workflow_nonce_action( 'unpublish', $live ) ), 'the take-down form carries a valid nonce' );
 	}
 	$draft = $create_article( $reporter, 'article' );
 	wp_set_current_user( $editor );
-	$assert( '' === trim( $controls( $draft ) ), 'BTV gets no review section on Đang viết' );
+	$assert( '' === trim( $controls( $draft ) ) && '' === trim( $forms( $draft ) ), 'BTV gets no review section and no forms on Đang viết' );
+
+	/* ---------- "Gửi cho" for the reporter ---------- */
+	$second_editor = $create_user( 'editor' );
+	wp_set_current_user( $reporter );
+	$html = $controls( $draft );
+	$assert( str_contains( $html, '>Gửi cho</h3>' ) && str_contains( $html, '>Biên tập viên nhận bài</label>' ) && (bool) preg_match( '/<select[^>]+name="pgds_assignee"[^>]*>\s*<option value="0" selected=\'selected\'>Ban biên tập \(BTV nào trực cũng nhận\)<\/option>/', $html ), 'PV on Đang viết: "Gửi cho" select, first option Ban biên tập (value 0)' );
+	$assert( str_contains( $html, '<option value="' . $editor . '"' ) && str_contains( $html, '<option value="' . $second_editor . '"' ) && ! str_contains( $html, '<option value="' . $admin . '"' ) && ! str_contains( $html, '<option value="' . $reporter . '"' ), 'the select lists editors only' );
+	$assert( '' === trim( $controls( $pending ) ), 'PV gets no "Gửi cho" on Chờ duyệt' );
+	$save_assignee = static function ( $post_id, $value ) {
+		$_POST = array(
+			'pgds_meta_nonce'       => wp_create_nonce( 'pgds_meta_save' ),
+			'pgds_assignee_present' => '1',
+			'pgds_assignee'         => (string) $value,
+		);
+		pgds_save_review_assignee( $post_id, get_post( $post_id ) );
+		$_POST = array();
+		return (int) get_post_meta( $post_id, '_pgds_assignee', true );
+	};
+	$assert( $editor === $save_assignee( $draft, $editor ), 'the meta box saves an editor as _pgds_assignee' );
+	$html = $controls( $draft );
+	$assert( str_contains( $html, '<option value="' . $editor . '" selected=\'selected\'>' ), 'the saved assignee is preselected' );
+	$assert( 0 === $save_assignee( $draft, $admin ) && 0 === $save_assignee( $draft, $reporter ) && 0 === $save_assignee( $draft, 'abc' ), 'non-editor ids save as 0 (Ban biên tập)' );
+	update_post_meta( $draft, '_pgds_assignee', $editor );
+	$_POST = array(
+		'pgds_meta_nonce'       => 'invalid',
+		'pgds_assignee_present' => '1',
+		'pgds_assignee'         => (string) $second_editor,
+	);
+	pgds_save_review_assignee( $draft, get_post( $draft ) );
+	$_POST = array();
+	$assert( $editor === (int) get_post_meta( $draft, '_pgds_assignee', true ), 'a bad nonce saves nothing' );
+	wp_set_current_user( $editor );
+	$assert( $editor === $save_assignee( $draft, $second_editor ), 'only PV sets "Gửi cho" from the meta box' );
+	update_post_meta( $draft, '_pgds_return_note', 'Thiếu nguồn ảnh.' );
+	wp_set_current_user( $reporter );
+	$assert( str_contains( $controls( $draft ), 'name="pgds_assignee"' ), 'PV on Bị trả lại: "Gửi cho" select' );
+	delete_post_meta( $draft, '_pgds_return_note' );
+	delete_post_meta( $draft, '_pgds_assignee' );
 
 	/* ---------- Editor page over HTTP ---------- */
 	$page = $fetch( $editor, 'wp-admin/post.php?post=' . $pending . '&action=edit' );
 	$assert( str_contains( $page, 'data-pgds-review' ) && str_contains( $page, 'id="pgds-review-dialog"' ), 'BTV editor page has the review section and the reason dialog' );
+	$dialog_at = strpos( $page, 'id="pgds-review-dialog"' );
+	$script_at = strpos( $page, 'editor-review.js' );
+	$assert( false !== $dialog_at && false !== $script_at && $dialog_at < $script_at, 'the reason dialog is in the page before the review script runs' );
+	$assert( 0 === substr_count( $page, 'id="pgds-review-approve-form"' ) && 1 === substr_count( $page, 'id="pgds-review-dialog"' ), 'the approved article\'s page prints the reason dialog once and no approve form' );
+	$assert( str_contains( $page, '"X-PGDS-Surface": surface' ) && str_contains( $page, 'var surface = "article"' ), 'the editor tags its pattern requests with the article type' );
 	$assert( str_contains( $page, 'editor-review.js' ) && str_contains( $page, '"discussion-panel"' ), 'BTV editor page loads the review script with the trimmed panels' );
 	$assert( str_contains( $page, 'var proposedDate = "";' ), 'BTV editor does not move the date' );
 	$before = get_post( $pending )->post_date;
@@ -227,7 +334,10 @@ try {
 	$assert( str_contains( $page, 'var proposedDate = "' . $proposed . ':00";' ), 'QTV editor receives the proposed time for the native date (button "Lên lịch")' );
 	$assert( $before === get_post( $pending )->post_date && 'pending' === get_post_status( $pending ), 'opening the editor writes nothing to post_date' );
 	$page = $fetch( $reporter, 'wp-admin/post.php?post=' . $draft . '&action=edit' );
-	$assert( '' !== $page && ! str_contains( $page, 'data-pgds-review' ) && ! str_contains( $page, 'id="pgds-review-dialog"' ), 'PV editor page has no review controls' );
+	$assert( '' !== $page && ! str_contains( $page, 'data-pgds-review ' ) && ! str_contains( $page, 'id="pgds-review-dialog"' ) && ! str_contains( $page, 'pgds-review-approve-form' ), 'PV editor page has no review controls' );
+	$assert( str_contains( $page, 'data-pgds-assignee' ) && str_contains( $page, 'name="pgds_assignee"' ), 'PV editor page of a draft has "Gửi cho"' );
+	$page = $fetch( $reporter, 'wp-admin/post.php?post=' . $emag_post . '&action=edit' );
+	$assert( str_contains( $page, 'var surface = "emagazine"' ), 'the E-magazine editor tags its pattern requests as emagazine' );
 } catch ( Throwable $exception ) {
 	$assert( false, $exception->getMessage() );
 } finally {
