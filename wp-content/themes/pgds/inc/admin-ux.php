@@ -760,27 +760,14 @@ function pgds_admin_editor_hints( $hook ) {
 			} );
 		}
 
-		function setCategoryPanelVisibility( surface ) {
-			var panels = document.querySelectorAll( '#edit-post\\:document .components-panel__body' );
-			panels.forEach( function ( panel ) {
-				var toggle = panel.querySelector( ':scope > .components-panel__body-title > button' );
-				var label = toggle ? ( toggle.textContent || '' ).trim() : '';
-				if ( 'Categories' === label || 'Chuyên mục' === label ) {
-					panel.hidden = 'article' !== surface;
-					panel.setAttribute( 'data-pgds', 'core-category-panel' );
-				}
-			} );
-		}
-
 		function installEditorContextObserver() {
 			if ( window.pgdsEditorContextObserver || ! window.MutationObserver || ! document.body ) {
 				return;
 			}
 
+			// The native Categories panel is removed through the editor API (pgds_trimmed_editor_panels()).
 			window.pgdsEditorContextObserver = new MutationObserver( function () {
-				var select = document.querySelector( '[data-pgds="surface-select"]' );
 				preserveEditorContextLinks();
-				setCategoryPanelVisibility( select ? select.value : currentSurface );
 			} );
 			window.pgdsEditorContextObserver.observe( document.body, { childList: true, subtree: true } );
 		}
@@ -1042,7 +1029,6 @@ function pgds_admin_editor_hints( $hook ) {
 				if ( videoGroup ) {
 					videoGroup.hidden = ! isVideo;
 				}
-				setCategoryPanelVisibility( select.value );
 				marker( isVideo );
 
 				if ( window.wp && window.wp.data ) {
@@ -1224,7 +1210,6 @@ function pgds_admin_editor_hints( $hook ) {
 			installFeedbackBridge();
 			fillProposedDate();
 			preserveEditorContextLinks();
-			setCategoryPanelVisibility( currentSurface );
 			installEditorContextObserver();
 			bindFeatureRankControl();
 			bindPopularRankControl();
