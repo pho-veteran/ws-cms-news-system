@@ -10,10 +10,9 @@ large enough.
 `compute_backend = "ec2"` selects the fallback. `"lightsail"` remains the default and
 the preferred target; switch back only after AWS Support lifts the cap.
 
-> **Application data durability — 2026-09-06.** Production intentionally has **no application
-> backup or recovery point**. The running EC2 origin and attached root volume are the only
-> application copy. Loss or corruption is unrecoverable and requires rebuilding the system and
-> reseeding its content. Terraform remote state is infrastructure metadata only; it cannot
+> **Application data durability.** `backup.tf` adds daily EBS snapshots of the origin kept
+> for 7 days (Data Lifecycle Manager, no load on the instance). Restore steps: RUNBOOK.md
+> section 4. Loss beyond a week, or of the account, still requires rebuilding and reseeding. Terraform remote state is infrastructure metadata only; it cannot
 > recover the application.
 
 ### Why Lightsail could not be used
@@ -52,9 +51,8 @@ Savings evaluated and rejected:
 1. Request a Lightsail plan-size increase through the AWS Support Center.
 2. Set `compute_backend = "lightsail"` in `terraform.tfvars`.
 3. Run `terraform apply`. This destroys the EC2 instance and Elastic IP and creates the
-   Lightsail instance and static IP. As of 2026-09-06, there is no application backup or
-   recovery point: the running EC2 origin and attached root volume are the only application
-   copy, and loss or corruption requires rebuilding and reseeding. The public IP changes, so
+   Lightsail instance and static IP. Restore the data from the latest daily EBS snapshot
+   (RUNBOOK.md section 4) before switching. The public IP changes, so
    repoint Cloudflare's A record.
 
 ---
@@ -201,9 +199,7 @@ restricted boundary through `user_data` at first boot. Release work always uses 
 
 ## Exit-plan teardown order
 
-As of 2026-09-06, production intentionally has **no application backup or recovery point**.
-The running EC2 origin and attached root volume are the only application copy. Loss or
-corruption is unrecoverable and requires rebuilding the system and reseeding its content.
+The daily EBS snapshots (7 days) are deleted with the account and are not an export.
 Decommissioning does not create an application export.
 
 1. `cd infra/terraform/main && terraform destroy` — tears down the instance, static IP,

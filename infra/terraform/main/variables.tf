@@ -334,3 +334,25 @@ variable "github_repository_id" {
     error_message = "github_repository_id must contain only the positive numeric GitHub repository ID."
   }
 }
+
+variable "backup_retain_days" {
+  description = "Daily EBS snapshots of the origin to keep (one per day). 7 keeps one week."
+  type        = number
+  default     = 7
+
+  validation {
+    condition     = var.backup_retain_days >= 1 && var.backup_retain_days <= 30
+    error_message = "Keep between 1 and 30 daily snapshots."
+  }
+}
+
+variable "backup_time_utc" {
+  description = "Daily snapshot start time in UTC (HH:MM). 19:00 UTC is 02:00 in Vietnam, the quietest hour."
+  type        = string
+  default     = "19:00"
+
+  validation {
+    condition     = can(regex("^([01][0-9]|2[0-3]):[0-5][0-9]$", var.backup_time_utc))
+    error_message = "Use HH:MM in 24-hour UTC, e.g. 19:00."
+  }
+}

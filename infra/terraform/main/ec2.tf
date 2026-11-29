@@ -203,6 +203,7 @@ resource "aws_instance" "app" {
     Name    = var.instance_name
     Project = "pgds"
     Note    = "Fallback origin: the account cannot create Lightsail bundles above micro_3_0"
+    Backup  = local.backup_tag # Daily snapshots, see backup.tf.
   }
 
   lifecycle {
