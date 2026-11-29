@@ -68,6 +68,8 @@ docker exec "$wp_container" sh -c '
   mkdir -p /tmp/pgds-tools-sync /tmp/pgds-scripts-sync
 '
 tar -C "$REPO_ROOT/tools" -cf - . | docker cp - "$wp_container:/tmp/pgds-tools-sync"
+# The design-token test reads DESIGN.md; give it a copy beside the synced tools.
+tar -C "$REPO_ROOT" -cf - DESIGN.md | docker cp - "$wp_container:/tmp/pgds-tools-sync"
 tar -C "$REPO_ROOT/infra/local/scripts" -cf - . | docker cp - "$wp_container:/tmp/pgds-scripts-sync"
 docker exec "$wp_container" sh -c '
   rm -rf /var/www/html/.pgds-tools /var/www/html/.pgds-scripts
