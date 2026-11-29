@@ -4,9 +4,11 @@
  *
  * Lists every account with its newsroom role, group, article count, last sign-in and
  * state. QTV changes roles, locks and unlocks accounts (locking keeps the author name on
- * old articles), adds members one at a time and hands out activation / reset links
- * themselves: the newsroom sends no email. Every change goes through admin-post.php with
- * a nonce and a capability check; the page answers 403 to everyone but QTV.
+ * old articles), adds members one at a time with the password QTV chooses, and sets a new
+ * password on request. QTV hands the credentials over themselves: the newsroom sends no
+ * email and creates no activation link (D7). Passwords are never stored in plain text, not
+ * even for a moment: they travel only in the request QTV posts. Every change goes through
+ * admin-post.php with a nonce and a capability check; the page answers 403 to everyone but QTV.
  *
  * @package pgds
  */
@@ -130,7 +132,7 @@ function pgds_member_set_locked( $user_id, $locked ) {
 
 		update_user_meta( $user_id, '_pgds_locked', 1 );
 		WP_Session_Tokens::get_instance( $user_id )->destroy_all();
-		// Revoke any unused activation or reset link, so it cannot set a password that works after unlocking.
+		// Revoke any unused reset key from core's lost-password form, so it cannot set a password that works after unlocking.
 		$wpdb->update( $wpdb->users, array( 'user_activation_key' => '' ), array( 'ID' => $user_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		clean_user_cache( $user_id );
 	} else {
@@ -185,49 +187,91 @@ function pgds_member_set_role( $user_id, $role_key ) {
 }
 
 /**
- * One-time link that lets a member set their password (activation or reset).
+ * Shortest password QTV may give a member.
  *
- * @param int $user_id User ID.
- * @return string|WP_Error
+ * @return int
  */
-function pgds_member_password_link( $user_id ) {
-	$user = get_userdata( (int) $user_id );
-	if ( ! $user ) {
-		return new WP_Error( 'pgds_member_missing', 'Không tìm thấy tài khoản.' );
-	}
-	$key = get_password_reset_key( $user );
-	if ( is_wp_error( $key ) ) {
-		return $key;
-	}
-
-	return network_site_url( 'wp-login.php?action=rp&key=' . rawurlencode( $key ) . '&login=' . rawurlencode( $user->user_login ), 'login' );
+function pgds_member_min_password_length() {
+	return 8;
 }
 
 /**
- * Shown instead of an empty link box when the activation key could not be created.
+ * Check a password QTV typed or generated. Passwords are taken as typed (never sanitized).
+ *
+ * @param mixed $password Password.
+ * @return true|WP_Error
+ */
+function pgds_member_check_password( $password ) {
+	if ( ! is_string( $password ) || mb_strlen( $password ) < pgds_member_min_password_length() ) {
+		return new WP_Error( 'pgds_member_password', sprintf( 'Mật khẩu cần ít nhất %d ký tự.', pgds_member_min_password_length() ) );
+	}
+	if ( trim( $password ) !== $password ) {
+		return new WP_Error( 'pgds_member_password', 'Mật khẩu không được bắt đầu hoặc kết thúc bằng khoảng trắng.' );
+	}
+
+	return true;
+}
+
+/**
+ * Password posted with an action, unslashed and otherwise untouched.
  *
  * @return string
  */
-function pgds_member_link_failed_text() {
-	return 'Không tạo được link kích hoạt. Dùng nút Đặt lại MK để tạo lại.';
+function pgds_member_posted_password() {
+	// phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- nonce verified in pgds_member_guard(); a password must not be sanitized, it is only hashed.
+	return isset( $_POST['password'] ) && is_string( $_POST['password'] ) ? (string) wp_unslash( $_POST['password'] ) : '';
 }
 
 /**
- * Create a member. No email is sent; the caller hands out the activation link.
+ * Give a member a new password and sign them out everywhere. A locked account must be
+ * unlocked first.
  *
- * @param array $input name, email, login (optional), role (pv|btv|qtv), group (optional).
- * @return array{user_id:int,login:string,link:string}|WP_Error
+ * @param int    $user_id  User ID.
+ * @param string $password New password.
+ * @return true|WP_Error
+ */
+function pgds_member_set_password( $user_id, $password ) {
+	$user_id = (int) $user_id;
+	if ( ! get_userdata( $user_id ) ) {
+		return new WP_Error( 'pgds_member_missing', 'Không tìm thấy tài khoản.' );
+	}
+	if ( pgds_member_is_locked( $user_id ) ) {
+		return new WP_Error( 'pgds_member_locked', 'Tài khoản đang bị khóa. Mở khóa trước khi đặt mật khẩu mới.' );
+	}
+	$check = pgds_member_check_password( $password );
+	if ( is_wp_error( $check ) ) {
+		return $check;
+	}
+
+	wp_set_password( $password, $user_id );
+	// The new hash already invalidates old auth cookies; also drop the stored sessions.
+	WP_Session_Tokens::get_instance( $user_id )->destroy_all();
+
+	return true;
+}
+
+/**
+ * Create a member with the password QTV chose. No email is sent; QTV hands over the
+ * login and password themselves.
+ *
+ * @param array $input name, email, login (optional), role (pv|btv|qtv), group (optional), password.
+ * @return array{user_id:int,login:string}|WP_Error
  */
 function pgds_member_create( array $input ) {
-	$name  = trim( sanitize_text_field( (string) ( $input['name'] ?? '' ) ) );
-	$email = sanitize_email( (string) ( $input['email'] ?? '' ) );
-	$login = sanitize_user( (string) ( $input['login'] ?? '' ), true );
-	$role  = (string) ( $input['role'] ?? 'pv' );
-	$group = trim( sanitize_text_field( (string) ( $input['group'] ?? '' ) ) );
-	$roles = pgds_member_roles();
+	$name     = trim( sanitize_text_field( (string) ( $input['name'] ?? '' ) ) );
+	$email    = sanitize_email( (string) ( $input['email'] ?? '' ) );
+	$login    = sanitize_user( (string) ( $input['login'] ?? '' ), true );
+	$role     = (string) ( $input['role'] ?? 'pv' );
+	$group    = trim( sanitize_text_field( (string) ( $input['group'] ?? '' ) ) );
+	$password = $input['password'] ?? '';
+	$roles    = pgds_member_roles();
 
 	if ( '' === $name || ! is_email( $email ) ) {
 		return new WP_Error( 'pgds_member_required', 'Cần nhập họ tên và email hợp lệ.' );
+	}
+	$check = pgds_member_check_password( $password );
+	if ( is_wp_error( $check ) ) {
+		return $check;
 	}
 	if ( email_exists( $email ) ) {
 		return new WP_Error( 'pgds_member_email', 'Email này đã có tài khoản.' );
@@ -251,7 +295,7 @@ function pgds_member_create( array $input ) {
 		array(
 			'user_login'   => $login,
 			'user_email'   => $email,
-			'user_pass'    => wp_generate_password( 24 ),
+			'user_pass'    => $password,
 			'display_name' => $name,
 			'nickname'     => $name,
 			'first_name'   => (string) end( $words ),
@@ -266,12 +310,9 @@ function pgds_member_create( array $input ) {
 		update_user_meta( $user_id, '_pgds_group', $group );
 	}
 
-	$link = pgds_member_password_link( $user_id );
-
 	return array(
 		'user_id' => (int) $user_id,
 		'login'   => $login,
-		'link'    => is_wp_error( $link ) ? '' : $link,
 	);
 }
 
@@ -379,8 +420,8 @@ function pgds_member_hide_locked_sessions( $value, $user_id, $meta_key ) {
 add_filter( 'get_user_metadata', 'pgds_member_hide_locked_sessions', 10, 3 );
 
 /**
- * A locked account cannot request a password reset (core's lost-password form, users.php
- * and QTV's own "Đặt lại MK", which is hidden on locked rows).
+ * A locked account cannot request a password reset (core's lost-password form and users.php).
+ * QTV's own "Đặt lại MK" is hidden on locked rows and refused by pgds_member_set_password().
  *
  * @param bool $allow   Whether the reset is allowed.
  * @param int  $user_id User ID.
@@ -426,18 +467,6 @@ function pgds_member_refuse_locked_password_reset( $errors, $user ) {
 add_action( 'validate_password_reset', 'pgds_member_refuse_locked_password_reset', 10, 2 );
 
 /**
- * Activation and reset links stay valid 72 hours (mockup: "hết hạn sau 72 giờ", D7).
- * The filter has no user context, so it is site-wide: the self-service lost-password
- * emails sent on origin also last 72 hours (recorded in docs/plans/admin-cms-redesign.md, D7).
- *
- * @return int
- */
-function pgds_member_link_lifetime() {
-	return 3 * DAY_IN_SECONDS;
-}
-add_filter( 'password_reset_expiration', 'pgds_member_link_lifetime' );
-
-/**
  * Record the sign-in time shown as "Hoạt động gần nhất".
  *
  * @param string  $login Login name.
@@ -478,9 +507,9 @@ function pgds_member_guard( $action ) {
 }
 
 /**
- * Hand a one-time result (message, form values, or a link after a no-JS post) to the next
- * page load. With JS the links travel only in the JSON response; this transient is the
- * no-JS fallback, lives 60 seconds and is deleted when first displayed.
+ * Hand a one-time result (message, form values, or the login of a member created by a no-JS
+ * post) to the next page load. It never holds a password. Lives 60 seconds and is deleted
+ * when first displayed.
  *
  * @param array $data Data.
  */
@@ -568,7 +597,8 @@ function pgds_handle_member_lock() {
 add_action( 'admin_post_pgds_member_lock', 'pgds_handle_member_lock' );
 
 /**
- * Create a password reset link for a member to receive from QTV.
+ * Set the new password QTV chose for a member ("Đặt lại MK"). Ends every session of the
+ * account; QTV may also change their own password here and then signs in again.
  */
 function pgds_handle_member_reset() {
 	$user_id = pgds_member_posted_user();
@@ -576,34 +606,38 @@ function pgds_handle_member_reset() {
 	if ( ! current_user_can( 'edit_user', $user_id ) ) {
 		wp_die( esc_html( 'Không có quyền với tài khoản này.' ), '', array( 'response' => 403 ) );
 	}
-	$link = pgds_member_password_link( $user_id );
-	$name = get_userdata( $user_id ) ? get_userdata( $user_id )->display_name : '';
+	$self   = get_current_user_id() === $user_id;
+	$result = pgds_member_set_password( $user_id, pgds_member_posted_password() );
+	$name   = get_userdata( $user_id ) ? get_userdata( $user_id )->display_name : '';
+	if ( is_wp_error( $result ) ) {
+		$text = $result->get_error_message();
+	} else {
+		$text = sprintf( 'Đã đặt mật khẩu mới cho %s.', $name ) . ( $self ? ' Bạn cần đăng nhập lại bằng mật khẩu mới.' : '' );
+	}
 
 	if ( pgds_member_wants_json() ) {
-		if ( is_wp_error( $link ) ) {
-			wp_send_json( array( 'ok' => false, 'message' => $link->get_error_message() ), 400 );
-		}
+		// The password is not echoed back: members.js shows the one QTV just sent.
 		wp_send_json(
 			array(
-				'ok'      => true,
-				'link'    => $link,
-				'name'    => $name,
-				'message' => sprintf( 'Đã tạo và sao chép link đặt lại mật khẩu cho %s. Link hết hạn sau 72 giờ.', $name ),
-			)
+				'ok'        => ! is_wp_error( $result ),
+				'name'      => $name,
+				'self'      => $self,
+				'login_url' => wp_login_url( pgds_members_url() ),
+				'message'   => $text,
+				'field'     => is_wp_error( $result ) && 'pgds_member_password' === $result->get_error_code() ? 'password' : '',
+			),
+			is_wp_error( $result ) ? 400 : 200
 		);
 	}
-	pgds_member_flash(
-		is_wp_error( $link )
-			? array( 'message' => $link->get_error_message(), 'error' => true )
-			: array( 'reset' => array( 'name' => $name, 'link' => $link ) )
-	);
-	wp_safe_redirect( pgds_members_url() );
+	pgds_member_flash( array( 'message' => is_wp_error( $result ) ? $text : $text . ' Mật khẩu mới là mật khẩu bạn vừa nhập.', 'error' => is_wp_error( $result ) ) );
+	wp_safe_redirect( $self && ! is_wp_error( $result ) ? wp_login_url( pgds_members_url() ) : pgds_members_url() );
 	exit;
 }
 add_action( 'admin_post_pgds_member_reset', 'pgds_handle_member_reset' );
 
 /**
- * Add a member, then show the activation link ("Thêm người tiếp theo" opens a new form).
+ * Add a member with the password QTV chose, then show the login details to hand over
+ * ("Thêm người tiếp theo" opens a new form).
  */
 function pgds_handle_member_add() {
 	pgds_member_guard( 'pgds_member_add' );
@@ -619,10 +653,16 @@ function pgds_handle_member_add() {
 		'group' => isset( $_POST['group'] ) ? sanitize_text_field( wp_unslash( $_POST['group'] ) ) : '',
 	);
 	// phpcs:enable
-	$result = pgds_member_create( $input );
+	// The password goes only to wp_insert_user(); $input (which may be flashed back to the form) never holds it.
+	$result = pgds_member_create( $input + array( 'password' => pgds_member_posted_password() ) );
 
 	if ( is_wp_error( $result ) ) {
-		$field = 'pgds_member_email' === $result->get_error_code() ? 'email' : ( 'pgds_member_login' === $result->get_error_code() ? 'login' : '' );
+		$fields = array(
+			'pgds_member_email'    => 'email',
+			'pgds_member_login'    => 'login',
+			'pgds_member_password' => 'password',
+		);
+		$field  = $fields[ $result->get_error_code() ] ?? '';
 		if ( pgds_member_wants_json() ) {
 			wp_send_json(
 				array(
@@ -645,11 +685,11 @@ function pgds_handle_member_add() {
 		if ( pgds_member_wants_json() ) {
 			wp_send_json(
 				array(
-					'ok'      => true,
-					'name'    => $input['name'],
-					'login'   => $result['login'],
-					'link'    => $result['link'],
-					'message' => '' !== $result['link'] ? sprintf( 'Đã tạo tài khoản cho %s.', $input['name'] ) : pgds_member_link_failed_text(),
+					'ok'        => true,
+					'name'      => $input['name'],
+					'login'     => $result['login'],
+					'login_url' => wp_login_url(),
+					'message'   => sprintf( 'Đã tạo tài khoản cho %s.', $input['name'] ),
 				)
 			);
 		}
@@ -658,7 +698,6 @@ function pgds_handle_member_add() {
 				'created' => array(
 					'name'  => $input['name'],
 					'login' => $result['login'],
-					'link'  => $result['link'],
 				),
 			)
 		);
@@ -778,11 +817,8 @@ function pgds_render_member_row( WP_User $user ) {
 		<td><?php echo $locked ? '<span class="pgds-pill pgds-st-unpublished">Đã khóa</span>' : '<span class="pgds-pill pgds-st-publish">Đang hoạt động</span>'; ?></td>
 		<td>
 			<div class="pgds-row-actions">
-				<?php if ( ! $locked ) : // A locked account gets a new link after unlocking. ?>
-					<form method="post" action="<?php echo esc_url( $action ); ?>" data-pgds-member-reset>
-						<?php pgds_member_form_fields( 'pgds_member_reset', 'pgds_member_reset_' . $user->ID, $user->ID ); ?>
-						<button type="submit" class="pgds-btn pgds-btn-sm" title="Tạo link đặt lại mật khẩu để gửi cho thành viên"><?php echo pgds_shell_icon( 'link', 14 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?> Đặt lại MK</button>
-					</form>
+				<?php if ( ! $locked ) : // A locked account is unlocked first, then gets a new password. ?>
+					<a class="pgds-btn pgds-btn-sm" href="<?php echo esc_url( pgds_members_url( array( 'reset' => $user->ID ) ) ); ?>" title="Đặt mật khẩu mới cho thành viên" data-pgds-member-reset data-user="<?php echo (int) $user->ID; ?>" data-name="<?php echo esc_attr( $name ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( 'pgds_member_reset_' . $user->ID ) ); ?>"<?php echo $self ? ' data-self' : ''; ?>>Đặt lại MK</a>
 				<?php endif; ?>
 				<?php if ( ! $self ) : ?>
 					<form method="post" action="<?php echo esc_url( $action ); ?>"<?php echo $locked ? '' : ' data-pgds-member-lock="' . esc_attr( $name ) . '"'; ?>>
@@ -798,32 +834,107 @@ function pgds_render_member_row( WP_User $user ) {
 }
 
 /**
- * Body and footer of the drawer once a member is created: the activation link to hand out,
- * or a hint to use "Đặt lại MK" when the key could not be created. As a <template>, it holds
- * both parts and members.js keeps the one that applies.
+ * Password input with "Tạo ngẫu nhiên" and "Sao chép". type=text on purpose: QTV reads the
+ * password and hands it over.
  *
- * @param array $created  name, link.
- * @param bool  $template Render both the link and the failure hint.
+ * @param string $id    Input id.
+ * @param string $label Label.
+ * @param string $help  Help text.
+ * @param bool   $error Whether the last post was refused because of this password.
+ */
+function pgds_member_password_field( $id, $label, $help, $error = false ) {
+	?>
+	<div class="pgds-field<?php echo $error ? ' is-error' : ''; ?>">
+		<label class="pgds-label" for="<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $label ); ?> <span class="pgds-req">*</span></label>
+		<div class="pgds-linkbox pgds-passbox">
+			<input class="pgds-input" id="<?php echo esc_attr( $id ); ?>" name="password" type="text" autocomplete="new-password" autocapitalize="off" spellcheck="false" minlength="<?php echo (int) pgds_member_min_password_length(); ?>" required data-pgds-password>
+			<button type="button" class="pgds-btn" data-pgds-password-generate>Tạo ngẫu nhiên</button>
+			<button type="button" class="pgds-btn" data-pgds-copy="Đã sao chép mật khẩu.">Sao chép</button>
+		</div>
+		<p class="pgds-help"><?php echo esc_html( $help ); ?></p>
+	</div>
+	<?php
+}
+
+/**
+ * One read-only value with "Sao chép" in the box shown after creating a member.
+ *
+ * @param string $label Label.
+ * @param string $value Value.
+ * @param string $key   data-pgds-created-* key members.js fills in.
+ * @param string $done  Toast after copying.
+ */
+function pgds_member_credential( $label, $value, $key, $done ) {
+	?>
+	<div class="pgds-cred" data-pgds-created-<?php echo esc_attr( $key ); ?>>
+		<span class="pgds-cred__label"><?php echo esc_html( $label ); ?></span>
+		<div class="pgds-linkbox"><input class="pgds-input" readonly value="<?php echo esc_attr( $value ); ?>" aria-label="<?php echo esc_attr( $label ); ?>"><button type="button" class="pgds-btn" data-pgds-copy="<?php echo esc_attr( $done ); ?>">Sao chép</button></div>
+	</div>
+	<?php
+}
+
+/**
+ * Body and footer of the drawer once a member is created: login, password and sign-in
+ * address to hand over. After a JSON post members.js fills the password QTV just typed;
+ * after a no-JS post the page no longer knows the password, so it says so instead.
+ *
+ * @param array $created  name, login.
+ * @param bool  $template Rendered as the <template> members.js fills in.
  */
 function pgds_render_member_created( array $created, $template = false ) {
-	$link = (string) ( $created['link'] ?? '' );
 	?>
 	<div class="pgds-drawer__body">
 		<div class="pgds-success-box">
 			<strong data-pgds-created-name><?php echo esc_html( 'Đã tạo tài khoản cho ' . ( $created['name'] ?? '' ) . '.' ); ?></strong>
-			<?php if ( $template || '' !== $link ) : ?>
-				<p class="pgds-help" data-pgds-created-link>Gửi link kích hoạt này cho bạn ấy qua Zalo hoặc Messenger. Link dùng một lần, hết hạn sau 72 giờ. Tòa soạn không gửi email.</p>
-				<div class="pgds-linkbox" data-pgds-created-link><input class="pgds-input" readonly value="<?php echo esc_attr( $link ); ?>" aria-label="Link kích hoạt"><button type="button" class="pgds-btn" data-pgds-copy>Sao chép</button></div>
-			<?php endif; ?>
-			<?php if ( $template || '' === $link ) : ?>
-				<p class="pgds-help pgds-link-failed" role="alert" data-pgds-created-failed><?php echo esc_html( pgds_member_link_failed_text() ); ?></p>
-			<?php endif; ?>
+			<div class="pgds-creds">
+				<?php pgds_member_credential( 'Tên đăng nhập', (string) ( $created['login'] ?? '' ), 'login', 'Đã sao chép tên đăng nhập.' ); ?>
+				<?php if ( $template ) : ?>
+					<?php pgds_member_credential( 'Mật khẩu', '', 'password', 'Đã sao chép mật khẩu.' ); ?>
+				<?php else : ?>
+					<div class="pgds-cred"><span class="pgds-cred__label">Mật khẩu</span><p class="pgds-cred__note">Mật khẩu bạn vừa nhập ở bước trước.</p></div>
+				<?php endif; ?>
+				<?php pgds_member_credential( 'Địa chỉ đăng nhập', wp_login_url(), 'url', 'Đã sao chép địa chỉ đăng nhập.' ); ?>
+			</div>
+			<p class="pgds-help">Gửi tên đăng nhập và mật khẩu này cho thành viên. Mật khẩu chỉ hiện một lần.</p>
 		</div>
 	</div>
 	<div class="pgds-drawer__foot">
 		<button type="button" class="pgds-btn" data-pgds-dialog-close>Xong</button>
 		<a class="pgds-btn pgds-btn-primary" href="<?php echo esc_url( pgds_members_url( array( 'add' => 1 ) ) ); ?>">Thêm người tiếp theo</a>
 	</div>
+	<?php
+}
+
+/**
+ * "Đặt lại MK": set a new password for one member, then show it once with "Sao chép".
+ * members.js fills in the member of the row; ?reset=<id> pre-fills it for a page load.
+ *
+ * @param WP_User|null $user Member chosen by ?reset=, or null.
+ */
+function pgds_render_member_password_dialog( $user ) {
+	$name = $user ? $user->display_name : '';
+	$self = $user && (int) $user->ID === get_current_user_id();
+	?>
+	<dialog id="pgds-member-password" class="pgds-modal" aria-labelledby="pgds-member-password-title"<?php echo $user ? ' data-pgds-open' : ''; ?>>
+		<h2 id="pgds-member-password-title" class="pgds-modal__title"><?php echo esc_html( 'Đặt mật khẩu mới cho ' . $name ); ?></h2>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" novalidate data-pgds-password-form>
+			<input type="hidden" name="action" value="pgds_member_reset">
+			<input type="hidden" name="user_id" value="<?php echo (int) ( $user ? $user->ID : 0 ); ?>">
+			<input type="hidden" name="_wpnonce" value="<?php echo esc_attr( $user ? wp_create_nonce( 'pgds_member_reset_' . $user->ID ) : '' ); ?>">
+			<?php pgds_member_password_field( 'm-new-password', 'Mật khẩu mới', sprintf( 'Ít nhất %d ký tự. Mọi phiên đăng nhập của tài khoản này sẽ bị đăng xuất.', pgds_member_min_password_length() ) ); ?>
+			<p class="pgds-help pgds-self-note" data-pgds-password-self<?php echo $self ? '' : ' hidden'; ?>>Đây là tài khoản của bạn. Sau khi lưu, bạn phải đăng nhập lại bằng mật khẩu mới.</p>
+			<div class="pgds-modal__foot"><button type="button" class="pgds-btn" data-pgds-dialog-close>Hủy</button><button type="submit" class="pgds-btn pgds-btn-primary">Lưu mật khẩu</button></div>
+		</form>
+		<div data-pgds-password-done hidden>
+			<div class="pgds-success-box">
+				<strong data-pgds-password-done-title></strong>
+				<div class="pgds-creds"><?php pgds_member_credential( 'Mật khẩu mới', '', 'new-password', 'Đã sao chép mật khẩu.' ); ?></div>
+				<p class="pgds-help">Gửi mật khẩu này cho thành viên. Mật khẩu chỉ hiện một lần.</p>
+				<p class="pgds-help pgds-self-note" data-pgds-password-self hidden>Bạn đã bị đăng xuất. Đăng nhập lại bằng mật khẩu mới.</p>
+			</div>
+			<div class="pgds-modal__foot"><button type="button" class="pgds-btn" data-pgds-dialog-close>Xong</button></div>
+		</div>
+	</dialog>
 	<?php
 }
 
@@ -863,6 +974,7 @@ function pgds_render_member_drawer( array $flash ) {
 							<option value="<?php echo esc_attr( $group ); ?>">
 						<?php endforeach; ?>
 					</datalist></div>
+					<?php pgds_member_password_field( 'm-password', 'Mật khẩu', sprintf( 'Ít nhất %d ký tự. Bạn tự gửi mật khẩu cho thành viên; hệ thống không gửi thư.', pgds_member_min_password_length() ), 'password' === $field ); ?>
 				</div>
 				<div class="pgds-drawer__foot">
 					<button type="button" class="pgds-btn" data-pgds-dialog-close>Hủy</button>
@@ -926,12 +1038,11 @@ function pgds_render_members_page() {
 		<div class="pgds-modal__foot"><button type="button" class="pgds-btn" data-pgds-dialog-close>Hủy</button><button type="button" class="pgds-btn pgds-btn-danger" data-pgds-lock-confirm>Khóa tài khoản</button></div>
 	</dialog>
 
-	<dialog id="pgds-member-link" class="pgds-modal" aria-labelledby="pgds-member-link-title"<?php echo ! empty( $flash['reset'] ) ? ' data-pgds-open' : ''; ?>>
-		<h2 id="pgds-member-link-title" class="pgds-modal__title"><?php echo esc_html( ! empty( $flash['reset'] ) ? 'Link đặt lại mật khẩu cho ' . $flash['reset']['name'] : 'Link đặt lại mật khẩu' ); ?></h2>
-		<p class="pgds-muted">Gửi link này cho thành viên qua Zalo hoặc Messenger. Link dùng một lần, hết hạn sau 72 giờ.</p>
-		<div class="pgds-linkbox"><input class="pgds-input" readonly value="<?php echo esc_attr( $flash['reset']['link'] ?? '' ); ?>" aria-label="Link đặt lại mật khẩu"><button type="button" class="pgds-btn" data-pgds-copy>Sao chép</button></div>
-		<div class="pgds-modal__foot"><button type="button" class="pgds-btn" data-pgds-dialog-close>Xong</button></div>
-	</dialog>
+	<?php
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- opens the dialog only; saving checks the nonce.
+	$reset_user = isset( $_GET['reset'] ) ? get_userdata( absint( wp_unslash( $_GET['reset'] ) ) ) : false;
+	pgds_render_member_password_dialog( $reset_user && ! pgds_member_is_locked( $reset_user->ID ) && current_user_can( 'edit_user', $reset_user->ID ) ? $reset_user : null );
+	?>
 
 	<div class="pgds-toast-root" aria-live="polite">
 		<?php if ( ! empty( $flash['message'] ) ) : ?>

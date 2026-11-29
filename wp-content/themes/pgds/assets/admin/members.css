@@ -114,7 +114,17 @@ body.wp-core-ui .pgds-role-card input[type="radio"] { margin: 3px 3px 0 5px; acc
 body.pgds-shell .pgds-linkbox .pgds-input { flex: 1; font-family: ui-monospace, Consolas, monospace; font-size: var(--pgds-fs-sm); }
 .pgds-success-box { background: var(--pgds-success-50); border: 1px solid var(--pgds-n-200); border-radius: var(--pgds-r-md); padding: var(--pgds-sp-4); }
 .pgds-success-box strong { display: block; font-weight: 700; }
-.pgds-success-box .pgds-link-failed { color: var(--pgds-destructive-700); }
+.pgds-creds { display: grid; gap: var(--pgds-sp-3); margin: var(--pgds-sp-3) 0; }
+.pgds-cred__label { display: block; margin-bottom: 4px; color: var(--pgds-n-500); font-size: var(--pgds-fs-sm); }
+.pgds-cred__note { margin: 0; }
+body.pgds-shell .pgds-success-box .pgds-linkbox .pgds-input { min-width: 0; background: var(--pgds-n-0); }
+/* Password input with "Tạo ngẫu nhiên" and "Sao chép": the buttons wrap under the input on phones. */
+.pgds-passbox { flex-wrap: wrap; }
+body.pgds-shell .pgds-passbox .pgds-input { flex: 1 1 180px; min-width: 0; }
+.pgds-modal [data-pgds-password-form] { margin: var(--pgds-sp-3) 0 0; }
+.pgds-modal [data-pgds-password-done] { margin-top: var(--pgds-sp-3); }
+.pgds-self-note { color: var(--pgds-n-900); font-weight: 600; }
+[data-pgds-password-done][hidden], [data-pgds-password-form][hidden], .pgds-self-note[hidden] { display: none; }
 
 /* ---------- Toast ---------- */
 .pgds-toast { position: fixed; bottom: var(--pgds-sp-6); left: 50%; transform: translateX(-50%); z-index: 100000; display: flex; gap: 8px; align-items: center; max-width: min(640px, 92vw); padding: 11px 16px; border-radius: var(--pgds-r-md); background: var(--pgds-primary); color: var(--pgds-on-primary); box-shadow: var(--pgds-sh-modal); font-size: var(--pgds-fs-md); line-height: 1.43; animation: pgds-toast-in .3s var(--pgds-ease); }

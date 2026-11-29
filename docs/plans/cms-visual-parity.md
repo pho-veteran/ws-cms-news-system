@@ -95,6 +95,7 @@ WP URL dùng cùng khóa trạng thái với mockup (`draft`, `returned`, `pendi
 | A11 | Topbar không có chuông và không có công tắc ngôn ngữ; CMS chỉ dùng tiếng Việt (wp-admin, trình soạn thảo và màn hình đăng nhập luôn tiếng Việt, bỏ qua ngôn ngữ riêng của tài khoản; trang công khai giữ ngôn ngữ của trang) | Người dùng yêu cầu, 29/11/2026. |
 | A12 | Màn hình gốc lồng dưới Kỹ thuật (wp-admin): với QTV, Media, Trang, Thành viên WordPress, Giao diện, Plugin, Công cụ, Cài đặt, SEO và menu plugin khác là sub-menu của "Kỹ thuật (wp-admin)", chỉ mở khi đang ở một màn hình gốc; trang con của màn hình hiện tại lồng thêm một cấp | Người dùng yêu cầu khi nghiệm thu, 29/11/2026. |
 | A13 | Phân trang danh sách bài dạng nút: nút 36px "‹ Trang trước" và "Trang sau ›" kẹp hai bên, giữa là số trang (trang đầu, trang cuối, trang hiện tại ±1, "…" cho khoảng trống), trang hiện tại nền gần đen; nút ở biên bị vô hiệu thay vì biến mất; ≤600px chỉ còn "n / tổng" giữa hai nút | Người dùng yêu cầu khi nghiệm thu, 29/11/2026. |
+| A14 | Thêm thành viên đặt mật khẩu trực tiếp thay cho link kích hoạt của mockup: drawer có ô **Mật khẩu** (chữ đọc được, "Tạo ngẫu nhiên", "Sao chép"); hộp "Đã thêm thành viên" hiện tên đăng nhập, mật khẩu và địa chỉ đăng nhập; "Đặt lại MK" mở hộp thoại "Đặt mật khẩu mới cho …" thay cho link đặt lại. Không có chữ Zalo/Messenger, không "hết hạn sau 72 giờ" | Người dùng yêu cầu, 29/11/2026 (D7). |
 
 ## 5. Giá trị đo (trang thật, viewport 1440 trừ khi ghi khác)
 
