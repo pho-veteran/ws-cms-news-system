@@ -72,9 +72,14 @@ body.pgds-shell:not(.block-editor-page) {
 	font-variant-numeric: tabular-nums;
 }
 body.pgds-shell:not(.block-editor-page) #wpadminbar { display: none; }
+/* The toolbar is hidden, so nothing reserves its height: not the root padding, the anchor scroll offset,
+   nor the 46px WordPress adds above #wpbody on phones (≤600px). The block editor keeps all of it. */
+html:has(body.pgds-shell:not(.block-editor-page)) { --wp-admin--admin-bar--height: 0px; scroll-padding-top: 0; }
 html.wp-toolbar:has(body.pgds-shell:not(.block-editor-page)) { padding-top: 0; }
+body.pgds-shell:not(.block-editor-page) #wpbody { padding-top: 0; }
 body.pgds-shell:not(.block-editor-page) :focus-visible { outline: none; box-shadow: var(--pgds-focus-ring); }
 /* WordPress's skip links stay for keyboard users, drawn as the near-black primary button (no core blue). */
+body.pgds-shell:not(.block-editor-page) .screen-reader-shortcut { background: var(--pgds-n-900); color: var(--pgds-n-0); outline: none; }
 body.pgds-shell:not(.block-editor-page) .screen-reader-shortcut:focus {
 	top: 8px;
 	left: 8px;
@@ -271,9 +276,9 @@ body.pgds-shell #adminmenu #toplevel_page_pgds-articles .wp-submenu li.current .
 /* On the article list the current status takes the highlight in place of the parent. */
 body.pgds-shell #adminmenu #toplevel_page_pgds-articles.wp-has-current-submenu:has(.wp-submenu li.current:not(.wp-first-item)) > a.menu-top { background: transparent; font-weight: 400; color: var(--pgds-n-600); }
 
-/* Account block (mockup .me: 12px 8px 0 padding; 12px between the last menu row and its hairline,
-   on top of that row's 2px bottom margin, puts "Tài khoản của tôi" at the mockup's y). */
-body.pgds-shell #adminmenu li.pgds-me { display: flex; align-items: center; gap: 10px; margin: 12px 0 0 !important; padding: 12px 8px 0; border-top: 1px solid var(--pgds-n-200); line-height: 1.43; }
+/* Account block (mockup .me: 12px 8px 0 padding, 8px margin plus the 4px rail gap = 12px from the last
+   row; that row already adds a 2px bottom margin, so 10px here puts "Tài khoản của tôi" at the mockup's y). */
+body.pgds-shell #adminmenu li.pgds-me { display: flex; align-items: center; gap: 10px; margin: 10px 0 0 !important; padding: 12px 8px 0; border-top: 1px solid var(--pgds-n-200); line-height: 1.43; }
 .pgds-avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--pgds-n-100); color: var(--pgds-n-700); display: grid; place-items: center; font-size: 11px; font-weight: 700; flex: none; }
 .pgds-me__text { display: grid; min-width: 0; }
 .pgds-me__name { font-size: var(--pgds-fs-sm); font-weight: 600; line-height: 1.2; color: var(--pgds-n-900); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -332,7 +337,8 @@ body.pgds-shell #adminmenu li.pgds-me { display: flex; align-items: center; gap:
 .pgds-bell .pgds-dot { position: absolute; top: 7px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--pgds-destructive); border: 2px solid #fff; }
 .pgds-menu-btn { display: none; }
 
-/* Buttons (shared by PGDS screens) */
+/* Buttons (shared by PGDS screens). Shape lives on the class; colours are repeated below with a selector
+   strong enough that page rules such as `.pgds-page a { color }` or WordPress's link states never win. */
 .pgds-btn {
 	display: inline-flex;
 	align-items: center;
@@ -351,15 +357,26 @@ body.pgds-shell #adminmenu li.pgds-me { display: flex; align-items: center; gap:
 	box-shadow: var(--pgds-sh-xs);
 	transition: background var(--pgds-dur) var(--pgds-ease), color var(--pgds-dur) var(--pgds-ease), border-color var(--pgds-dur) var(--pgds-ease);
 }
-.pgds-btn:hover { background: var(--pgds-n-100); color: var(--pgds-n-900); }
-.pgds-btn-primary { background: var(--pgds-primary); border-color: var(--pgds-primary); color: var(--pgds-on-primary); }
-.pgds-btn-primary:hover,
-.pgds-btn-primary:focus { background: var(--pgds-primary-hover); border-color: var(--pgds-primary-hover); color: var(--pgds-on-primary); }
-.pgds-btn-danger { color: var(--pgds-destructive); border-color: var(--pgds-destructive-200); }
-.pgds-btn-danger:hover { background: var(--pgds-destructive-50); color: var(--pgds-destructive); }
-.pgds-btn-ghost { border-color: transparent; background: transparent; color: var(--pgds-n-500); box-shadow: none; }
-.pgds-btn-ghost:hover { background: var(--pgds-n-100); color: var(--pgds-n-900); }
 .pgds-btn-sm { height: 32px; padding: 0 10px; font-size: var(--pgds-fs-sm); }
+/* Focus keeps the rest colours (mockup); hover fills. Order matters: rest, then hover, per variant. */
+body.wp-admin.pgds-shell .pgds-btn,
+body.wp-admin.pgds-shell .pgds-btn:visited,
+body.wp-admin.pgds-shell .pgds-btn:focus { background: var(--pgds-n-0); border-color: var(--pgds-n-300); color: var(--pgds-n-900); text-decoration: none; }
+body.wp-admin.pgds-shell .pgds-btn:hover { background: var(--pgds-n-100); border-color: var(--pgds-n-300); color: var(--pgds-n-900); text-decoration: none; }
+body.wp-admin.pgds-shell .pgds-btn-primary,
+body.wp-admin.pgds-shell .pgds-btn-primary:visited,
+body.wp-admin.pgds-shell .pgds-btn-primary:focus { background: var(--pgds-primary); border-color: var(--pgds-primary); color: var(--pgds-on-primary); }
+body.wp-admin.pgds-shell .pgds-btn-primary:hover { background: var(--pgds-primary-hover); border-color: var(--pgds-primary-hover); color: var(--pgds-on-primary); }
+body.wp-admin.pgds-shell .pgds-btn-danger,
+body.wp-admin.pgds-shell .pgds-btn-danger:visited,
+body.wp-admin.pgds-shell .pgds-btn-danger:focus { background: var(--pgds-n-0); border-color: var(--pgds-destructive-200); color: var(--pgds-destructive); }
+body.wp-admin.pgds-shell .pgds-btn-danger:hover { background: var(--pgds-destructive-50); border-color: var(--pgds-destructive-200); color: var(--pgds-destructive); }
+body.wp-admin.pgds-shell .pgds-btn-ghost,
+body.wp-admin.pgds-shell .pgds-btn-ghost:visited,
+body.wp-admin.pgds-shell .pgds-btn-ghost:focus { background: transparent; border-color: transparent; color: var(--pgds-n-500); box-shadow: none; }
+body.wp-admin.pgds-shell .pgds-btn-ghost:hover { background: var(--pgds-n-100); border-color: transparent; color: var(--pgds-n-900); }
+/* Keyboard focus draws the Focus Ring in place of the Button Lift, on every variant and in the editor too. */
+body.wp-admin.pgds-shell .pgds-btn:focus-visible { box-shadow: var(--pgds-focus-ring); outline: none; }
 .pgds-btn:disabled,
 .pgds-btn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 
@@ -409,8 +426,91 @@ dialog.pgds-modal::backdrop { background: var(--pgds-backdrop); }
 }
 
 /* ---------- PGDS page frame ---------- */
-.pgds-page { max-width: 1240px; padding-top: 32px; }
-.pgds-page__title { font-size: var(--pgds-fs-2xl); line-height: 32px; font-weight: 700; letter-spacing: -.01em; margin: 0 0 24px; padding: 0; color: var(--pgds-n-900); }
+/* The mockup's .page: 32px top, 40px sides (20px ≤860px), capped at 1240px including the padding.
+   WordPress's .wrap margins (10px top, 20px/2px sides) are dropped so the content starts where .page does. */
+body.pgds-shell:not(.block-editor-page) #wpbody-content > .wrap.pgds-page {
+	max-width: 1240px;
+	margin: 0;
+	padding: 32px 40px 0;
+	box-sizing: border-box;
+}
+/* Page titles use the Headline style; WordPress's `.wrap h1` (23px / 400 / 1.3, 9px 0 4px) does not apply. */
+body.pgds-shell .wrap.pgds-page h1,
+body.pgds-shell .pgds-page__title {
+	margin: 0;
+	padding: 0;
+	font-size: var(--pgds-fs-2xl);
+	font-weight: 700;
+	line-height: 32px;
+	letter-spacing: -.01em;
+	color: var(--pgds-n-900);
+	text-wrap: balance;
+}
+
+/* ---------- Native form controls inside PGDS UI ----------
+   WordPress 7 draws selects with appearance:none and a Dashicons chevron, and checkboxes and radios as
+   blue-filled boxes with a ::before tick or dot. PGDS uses the native controls (DESIGN.md: tinted
+   near-black). A page rule beats the rest styles from specificity (0,2,1), the :hover/:focus/:checked
+   styles from (0,2,3), and the checkbox/radio margin inside <p>, <label> or <td> from (0,2,4). */
+:where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) {
+	/* Anything else in core that reads the admin theme colour turns near-black instead of blue. */
+	--wp-admin-theme-color: var(--pgds-n-900);
+	--wp-admin-theme-color-darker-10: var(--pgds-n-700);
+	--wp-admin-theme-color-darker-20: var(--pgds-n-700);
+}
+/* Plain links follow the mockup (near-black, 3px underline offset) instead of the admin scheme's #3858e9.
+   Kept at element weight so any PGDS class rule still sets its own link colour. */
+:where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) a { color: var(--pgds-n-900); text-underline-offset: 3px; }
+:where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) a:is(:hover, :active, :focus) { color: var(--pgds-n-900); }
+body.wp-core-ui :where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) select {
+	-webkit-appearance: auto;
+	appearance: auto;
+	box-sizing: border-box;
+	min-height: 0;
+	padding: 0 10px;
+	border: 1px solid var(--pgds-n-300);
+	border-radius: var(--pgds-r-md);
+	background-color: var(--pgds-n-0);
+	background-image: none;
+	box-shadow: none;
+	color: var(--pgds-n-900);
+	font-size: var(--pgds-fs-md);
+	line-height: 1.43;
+	vertical-align: middle;
+}
+body.wp-core-ui :where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) select:not([multiple]):not([size]) { height: 36px; }
+body.wp-core-ui :where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) select:hover,
+body.wp-core-ui :where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) select:focus,
+body.wp-core-ui :where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) select:active { border-color: var(--pgds-n-300); color: var(--pgds-n-900); box-shadow: none; outline: none; }
+body.wp-core-ui :where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) select:disabled { border-color: var(--pgds-n-300); background-color: var(--pgds-n-100); background-image: none; color: var(--pgds-n-500); text-shadow: none; }
+/* Text fields keep their own shape; only WordPress's blue focus border and halo are replaced. */
+body.wp-core-ui :where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) :where(input:not([type="checkbox"]):not([type="radio"]), textarea):focus { border-color: var(--pgds-n-300); box-shadow: none; outline: none; }
+body.wp-core-ui :where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) :is(input, select, textarea):focus-visible { box-shadow: var(--pgds-focus-ring); outline: none; }
+/* Kept one step above WordPress's `input[type=checkbox]` (0,1,1) so a page rule such as the 16px filter
+   checkbox (`.pgds-chip-check input[type="checkbox"]`) can still resize it. */
+body.wp-core-ui :where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) input:where([type="checkbox"], [type="radio"]) {
+	-webkit-appearance: auto;
+	appearance: auto;
+	width: 13px;
+	min-width: 0;
+	height: 13px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: none;
+	box-shadow: none;
+	accent-color: var(--pgds-n-900);
+	opacity: 1;
+	vertical-align: middle;
+	cursor: pointer;
+}
+/* WordPress nudges these with negative margins inside <p>, <label> and table cells. */
+body.wp-core-ui :where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) :is(p, label, td) input:is([type="checkbox"], [type="radio"]) { margin: 0; }
+body.wp-core-ui :where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) input:where([type="checkbox"], [type="radio"]):is(:checked, :focus, :disabled) { border: 0; background: none; box-shadow: none; opacity: 1; }
+body.wp-core-ui :where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) input:where([type="checkbox"], [type="radio"])::before,
+body.wp-core-ui :where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) input:where([type="checkbox"], [type="radio"]):checked::before { content: none; display: none; }
+body.wp-core-ui :where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) input:where([type="checkbox"], [type="radio"]):focus-visible { box-shadow: var(--pgds-focus-ring); outline: none; }
 
 /* ---------- Narrow screens: the sidebar becomes a drawer (≤860px) ---------- */
 .pgds-nav-scrim { position: fixed; inset: 0; z-index: 99998; background: var(--pgds-backdrop); }
@@ -465,7 +565,8 @@ dialog.pgds-modal::backdrop { background: var(--pgds-backdrop); }
 	.pgds-topbar .pgds-search { order: 5; flex: 1 1 100%; min-width: 0; }
 	body.pgds-shell:not(.block-editor-page) #wpbody-content > .wrap,
 	body.pgds-shell:not(.block-editor-page) #wpbody-content > .notice { margin-left: 20px; margin-right: 20px; }
-	.pgds-page { padding-top: 20px; }
+	/* Mockup ≤860px: .page keeps its 32px top and narrows its sides to 20px. */
+	body.pgds-shell:not(.block-editor-page) #wpbody-content > .wrap.pgds-page { margin: 0; padding: 32px 20px 0; }
 }
 @media (prefers-reduced-motion: reduce) {
 	body.pgds-shell #adminmenuwrap { transition: none !important; }
