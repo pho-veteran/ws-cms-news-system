@@ -41,7 +41,9 @@ $normalize = static function ( $value ) {
 };
 
 /* ---- DESIGN.md frontmatter (the subset this test needs: two-level `key: value` maps). ---- */
-$design = (string) @file_get_contents( $root . '/DESIGN.md' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+// The checkout keeps DESIGN.md at the root; infra/local/sync.sh copies it next to tools/ in the containers.
+$design_file = is_readable( $root . '/DESIGN.md' ) ? $root . '/DESIGN.md' : dirname( __DIR__ ) . '/DESIGN.md';
+$design      = (string) @file_get_contents( $design_file ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 $check( '' !== $design, 'DESIGN.md is readable' );
 $tokens = array();
 if ( preg_match( '/\A---\R(.*?)\R---\R/s', $design, $match ) ) {
