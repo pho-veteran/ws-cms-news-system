@@ -18,7 +18,7 @@ foreach ( pgds_footer_social_networks() as $network => $label ) {
 }
 ?>
 <footer class="pgds-footer block" role="contentinfo">
-	<div class="pgds-wrap pgds-footer__grid<?php echo $social_links ? ' pgds-footer__grid--with-social' : ''; ?>">
+	<div class="pgds-wrap pgds-footer__grid">
 		<div>
 			<a class="pgds-footer__brand" href="<?php echo esc_url( home_url( '/' ) ); ?>" rel="home">
 				<img
@@ -55,6 +55,17 @@ foreach ( pgds_footer_social_networks() as $network => $label ) {
 				<li><?php esc_html_e( 'Hotline:', 'pgds' ); ?> <a href="<?php echo esc_url( 'tel:' . $phone ); ?>"><?php echo esc_html( $contact['pgds_contact_phone'] ); ?></a></li>
 				<li><?php esc_html_e( 'Email:', 'pgds' ); ?> <a href="<?php echo esc_url( 'mailto:' . sanitize_email( $contact['pgds_contact_email'] ) ); ?>"><?php echo esc_html( $contact['pgds_contact_email'] ); ?></a></li>
 			</ul>
+			<?php if ( $social_links ) : // Round icons in the editorial-details band, as on vietnamnet.vn. ?>
+				<ul class="pgds-footer__social" aria-label="<?php esc_attr_e( 'Theo dõi chúng tôi', 'pgds' ); ?>">
+					<?php foreach ( $social_links as $network => list( $label, $url ) ) : ?>
+						<li>
+							<a href="<?php echo esc_url( $url ); ?>" aria-label="<?php echo esc_attr( $label ); ?>" title="<?php echo esc_attr( $label ); ?>">
+								<?php pgds_icon( $network, array( 'size' => 18 ) ); ?>
+							</a>
+						</li>
+					<?php endforeach; ?>
+				</ul>
+			<?php endif; ?>
 			<?php
 			/*
 			 * REQUIRED before go-live (Decree 72/2013 + Press Law 2016):
@@ -87,21 +98,6 @@ foreach ( pgds_footer_social_networks() as $network => $label ) {
 				<?php endforeach; ?>
 			</ul>
 		</nav>
-
-		<?php if ( $social_links ) : ?>
-			<div class="pgds-footer__follow">
-				<h2 class="pgds-footer__heading"><?php esc_html_e( 'Theo dõi chúng tôi', 'pgds' ); ?></h2>
-				<ul class="pgds-footer__social">
-					<?php foreach ( $social_links as $network => list( $label, $url ) ) : ?>
-						<li>
-							<a href="<?php echo esc_url( $url ); ?>" aria-label="<?php echo esc_attr( $label ); ?>">
-								<?php pgds_icon( $network, array( 'size' => 20 ) ); ?>
-							</a>
-						</li>
-					<?php endforeach; ?>
-				</ul>
-			</div>
-		<?php endif; ?>
 	</div>
 
 	<div class="pgds-wrap pgds-footer__bottom">

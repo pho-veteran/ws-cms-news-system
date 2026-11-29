@@ -8,6 +8,7 @@
  *   wp pgds import --file=data.json --batch=200
  *   wp pgds media-variants --regenerate
  *   wp pgds build-redirects --out=/etc/nginx/redirects.map
+ *   wp pgds fix-default-category [--dry-run]
  *
  * data.json schema (array of objects):
  *   source_id (required, deduplication key), title, slug, sapo, body_html,
@@ -1251,6 +1252,89 @@ class PGDS_CLI_Command {
 		set_post_thumbnail( $post_id, $res );
 		return '';
 	}
+
+	/**
+	 * Remove the default category that core attached to posts whose primary is elsewhere.
+	 *
+	 * Lists every post carrying the default category ("Tin Phật sự") while its valid
+	 * primary category belongs to another branch, then removes the default category from
+	 * them. Other secondary categories are kept. Posts where an editor explicitly ticked
+	 * the default category are skipped.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--dry-run]
+	 * : List the affected posts without changing them.
+	 *
+	 * [--include=<ids>]
+	 * : Only check these comma-separated post IDs.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp pgds fix-default-category --dry-run
+	 *     wp pgds fix-default-category
+	 *     wp pgds fix-default-category --include=12,34
+	 *
+	 * @param array $args       Positional.
+	 * @param array $assoc_args Named.
+	 */
+	public function fix_default_category( $args, $assoc_args ) {
+		unset( $args );
+		$dry_run    = (bool) \WP_CLI\Utils\get_flag_value( $assoc_args, 'dry-run', false );
+		$include    = array_values( array_filter( array_map( 'absint', explode( ',', (string) \WP_CLI\Utils\get_flag_value( $assoc_args, 'include', '' ) ) ) ) );
+		$default_id = (int) get_option( 'default_category' );
+		$default    = $default_id ? get_term( $default_id, 'category' ) : null;
+		if ( ! $default instanceof WP_Term ) {
+			WP_CLI::error( 'The default category is not set.' );
+		}
+
+		$ids = get_posts(
+			array(
+				'post_type'        => 'post',
+				'post_status'      => array_values( array_diff( get_post_stati(), array( 'auto-draft', 'inherit' ) ) ),
+				'posts_per_page'   => -1,
+				'fields'           => 'ids',
+				'no_found_rows'    => true,
+				'suppress_filters' => true,
+				'orderby'          => 'ID',
+				'order'            => 'ASC',
+				'post__in'         => $include,
+				'tax_query'        => array(
+					array(
+						'taxonomy'         => 'category',
+						'terms'            => array( $default_id ),
+						'include_children' => false,
+					),
+				),
+			)
+		);
+
+		$affected = array_values( array_filter( array_map( 'intval', $ids ), 'pgds_has_default_category_leak' ) );
+		WP_CLI::log( sprintf( 'Default category: %s (ID %d). Posts with it: %d. Primary elsewhere: %d.', $default->name, $default_id, count( $ids ), count( $affected ) ) );
+		if ( $affected ) {
+			WP_CLI::log( 'IDs: ' . implode( ', ', $affected ) );
+		}
+
+		if ( $dry_run ) {
+			WP_CLI::success( sprintf( 'Dry run: %d post(s) would lose the default category.', count( $affected ) ) );
+			return;
+		}
+
+		$fixed  = array();
+		$failed = array();
+		foreach ( $affected as $post_id ) {
+			if ( pgds_remove_default_category_leak( $post_id ) ) {
+				$fixed[] = $post_id;
+			} else {
+				$failed[] = $post_id;
+			}
+		}
+
+		if ( $failed ) {
+			WP_CLI::warning( 'Could not update: ' . implode( ', ', $failed ) );
+		}
+		WP_CLI::success( sprintf( 'Removed the default category from %d post(s).', count( $fixed ) ) );
+	}
 }
 
 // Register each subcommand with a hyphenated name (WP-CLI does not convert _ to -).
@@ -1259,3 +1343,4 @@ WP_CLI::add_command( 'pgds import', array( 'PGDS_CLI_Command', 'import' ) );
 WP_CLI::add_command( 'pgds media-variants', array( 'PGDS_CLI_Command', 'media_variants' ) );
 WP_CLI::add_command( 'pgds build-redirects', array( 'PGDS_CLI_Command', 'build_redirects' ) );
 WP_CLI::add_command( 'pgds yt-sync', array( 'PGDS_CLI_Command', 'yt_sync' ) );
+WP_CLI::add_command( 'pgds fix-default-category', array( 'PGDS_CLI_Command', 'fix_default_category' ) );
