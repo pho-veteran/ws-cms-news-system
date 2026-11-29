@@ -31,30 +31,6 @@ add_filter( 'custom_menu_order', '__return_true' );
 add_filter( 'menu_order', 'pgds_admin_account_menu_order' );
 
 /**
- * Keep the matching top-level workflow highlighted on native post screens.
- *
- * @param string $parent_file Current parent menu file.
- * @return string
- */
-function pgds_editorial_parent_file( $parent_file ) {
-	global $pagenow;
-
-	if ( in_array( $pagenow, array( 'edit.php', 'post.php', 'post-new.php' ), true ) ) {
-		$post_id = isset( $_GET['post'] ) ? absint( $_GET['post'] ) : 0;
-		$post_type = $post_id ? get_post_type( $post_id ) : ( isset( $_GET['post_type'] ) ? sanitize_key( wp_unslash( $_GET['post_type'] ) ) : 'post' );
-		if ( 'post' !== $post_type ) {
-			return $parent_file;
-		}
-		$surface = pgds_current_editorial_surface( $post_id );
-
-		return 'edit.php?post_type=post&pgds_surface=' . rawurlencode( $surface );
-	}
-
-	return $parent_file;
-}
-add_filter( 'parent_file', 'pgds_editorial_parent_file' );
-
-/**
  * Add the current surface to edit links.
  *
  * @param string $link    Edit URL.
@@ -256,32 +232,6 @@ function pgds_editorial_surface_sql( $surface ) {
 		$specialized_ids = array_merge( $specialized_ids, pgds_editorial_term_ids( $definition['primary_slugs'] ) );
 	}
 	return 'NOT (' . pgds_editorial_valid_pair_sql( $specialized_ids ) . ')';
-}
-
-function pgds_editorial_pending_counts() {
-	global $wpdb;
-
-	$cache_key = 'pgds_pending_counts:' . wp_cache_get_last_changed( 'posts' ) . ':' . wp_cache_get_last_changed( 'terms' );
-	$cached = wp_cache_get( $cache_key, 'post-queries' );
-	if ( is_array( $cached ) ) {
-		return $cached;
-	}
-
-	$surfaces = array_keys( pgds_editorial_surfaces() );
-	$columns = array();
-	foreach ( $surfaces as $index => $surface ) {
-		$columns[] = 'SUM(' . pgds_editorial_surface_sql( $surface ) . ') AS pgds_count_' . $index;
-	}
-
-	$select = implode( ', ', $columns );
-	$row = $wpdb->get_row( "SELECT {$select} FROM {$wpdb->posts} WHERE post_type = 'post' AND post_status = 'pending'", ARRAY_N );
-	$counts = array();
-	foreach ( $surfaces as $index => $surface ) {
-		$counts[ $surface ] = (int) ( $row[ $index ] ?? 0 );
-	}
-	wp_cache_set( $cache_key, $counts, 'post-queries', MINUTE_IN_SECONDS );
-
-	return $counts;
 }
 
 /**

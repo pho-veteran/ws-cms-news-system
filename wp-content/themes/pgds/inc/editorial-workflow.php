@@ -5,10 +5,13 @@
  * WordPress keeps owning the statuses: `draft`, `pending`, `future`, `publish`, `trash`.
  * The newsroom steps in between are post meta written only by reviewers:
  *
- *   Bị trả lại      draft   + _pgds_return_note, _pgds_returned_by
+ *   Bị trả lại      draft   + _pgds_return_note, _pgds_returned_by, _pgds_returned_at
  *   Chờ xuất bản    pending + _pgds_approved_by, _pgds_approved_at
  *   Giờ đăng đề xuất          _pgds_proposed_date (site-local "Y-m-d H:i:s", never post_date)
- *   Gỡ xuống        draft   + _pgds_unpublished_note, _pgds_unpublished_by
+ *   Gỡ xuống        draft   + _pgds_unpublished_note, _pgds_unpublished_by, _pgds_unpublished_at
+ *
+ * The `_at` stamps are GMT "Y-m-d H:i:s"; `_pgds_returned_at` and `_pgds_unpublished_at` are
+ * protected, unregistered meta written only by the handlers below.
  *
  * Reviewers (`pgds_review_posts`: editors and administrators) approve, return and take down
  * articles through admin-post.php. Publishing and scheduling stay on the native Gutenberg
@@ -181,8 +184,8 @@ function pgds_workflow_transition( $new_status, $old_status, $post ) {
 	}
 
 	$approval = array( '_pgds_approved_by', '_pgds_approved_at', '_pgds_proposed_date' );
-	$returned = array( '_pgds_return_note', '_pgds_returned_by' );
-	$taken    = array( '_pgds_unpublished_note', '_pgds_unpublished_by' );
+	$returned = array( '_pgds_return_note', '_pgds_returned_by', '_pgds_returned_at' );
+	$taken    = array( '_pgds_unpublished_note', '_pgds_unpublished_by', '_pgds_unpublished_at' );
 	$clear    = array();
 
 	if ( $new_status === $old_status ) {
@@ -375,6 +378,9 @@ function pgds_workflow_approve( $post_id, $proposed_date = '' ) {
 		delete_post_meta( $post->ID, '_pgds_proposed_date' );
 	}
 
+	/** Fires after a reviewer approved, returned or took down an article. */
+	do_action( 'pgds_workflow_changed', $post->ID, 'approve' );
+
 	return true;
 }
 
@@ -406,6 +412,10 @@ function pgds_workflow_return( $post_id, $reason ) {
 
 	update_post_meta( $post->ID, '_pgds_return_note', $reason );
 	update_post_meta( $post->ID, '_pgds_returned_by', get_current_user_id() );
+	// GMT time of the return: the notification time, unaffected by later saves or Notes.
+	update_post_meta( $post->ID, '_pgds_returned_at', current_time( 'mysql', true ) );
+
+	do_action( 'pgds_workflow_changed', $post->ID, 'return' );
 
 	return true;
 }
@@ -441,6 +451,9 @@ function pgds_workflow_unpublish( $post_id, $reason ) {
 
 	update_post_meta( $post->ID, '_pgds_unpublished_note', $reason );
 	update_post_meta( $post->ID, '_pgds_unpublished_by', get_current_user_id() );
+	update_post_meta( $post->ID, '_pgds_unpublished_at', current_time( 'mysql', true ) );
+
+	do_action( 'pgds_workflow_changed', $post->ID, 'unpublish' );
 
 	return true;
 }

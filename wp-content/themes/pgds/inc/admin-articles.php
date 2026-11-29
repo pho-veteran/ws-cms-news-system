@@ -42,7 +42,13 @@ function pgds_register_assignee_meta() {
 			'type'              => 'integer',
 			'single'            => true,
 			'default'           => 0,
-			'show_in_rest'      => true,
+			// Editor user IDs stay out of public reads: only `context=edit` responses carry the key.
+			'show_in_rest'      => array(
+				'schema' => array(
+					'type'    => 'integer',
+					'context' => array( 'edit' ),
+				),
+			),
 			'sanitize_callback' => 'pgds_sanitize_assignee',
 			'auth_callback'     => static function ( $allowed, $meta_key, $post_id, $user_id ) {
 				unset( $allowed, $meta_key );
@@ -416,7 +422,7 @@ function pgds_render_article_meta( WP_Post $post, $status ) {
 		: esc_html( pgds_admin_time( pgds_admin_local_timestamp( $post->post_modified ) ) );
 
 	if ( 'pending' === $status ) {
-		$items[] = esc_html( 'Gửi cho ' . pgds_admin_user_name( (int) get_post_meta( $post->ID, '_pgds_assignee', true ), 'Ban biên tập' ) );
+		$items[] = esc_html( 'Gửi cho ' . pgds_admin_user_name( pgds_sanitize_assignee( get_post_meta( $post->ID, '_pgds_assignee', true ) ), 'Ban biên tập' ) );
 	}
 	if ( 'ready' === $status ) {
 		$items[] = esc_html( 'Duyệt bởi ' . pgds_admin_user_name( (int) get_post_meta( $post->ID, '_pgds_approved_by', true ) ) );

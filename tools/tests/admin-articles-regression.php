@@ -307,6 +307,7 @@ try {
 		)
 	);
 	$assert( 'future' === get_post_status( $ids['future'] ) && 'pending' === get_post_status( $ids['pending'] ), 'the saves keep the scheduled and pending statuses' );
+	pgds_bump_notifications_version(); // Rebuild the feeds so the check reads the stored times, not a cached feed.
 	$assert( pgds_admin_local_timestamp( get_post_field( 'post_modified', $ids['future'] ) ) > pgds_notifications_read_at( $reporter ), 'the save moves post_modified past the read mark' );
 	$assert( get_post_meta( $ids['future'], '_pgds_scheduled_at', true ) === $scheduled_at && get_post_meta( $ids['pending'], '_pgds_submitted_at', true ) === $submitted_at, 'saving without a status change keeps the recorded event times' );
 	$assert( 0 === (int) apply_filters( 'pgds_unread_notification_count', 0, $reporter ), 'after the save the reporter\'s unread count stays 0' );
@@ -337,7 +338,7 @@ try {
 	};
 	$first_seen = $legacy_time();
 	sleep( 2 );
-	wp_cache_set_posts_last_changed();
+	pgds_bump_notifications_version(); // Force a rebuild: the time must come from the written-back stamp.
 	$assert( $first_seen > 0 && $first_seen <= time() && $first_seen === $legacy_time(), sprintf( 'a legacy scheduled article keeps one notification time (%d, then %d)', $first_seen, $legacy_time() ) );
 
 	/* BTV "Chờ duyệt, cả ban": up to 5 rows, matching its count, never the editor's own queue. */
@@ -380,6 +381,122 @@ try {
 	$assert( $desk_card && ! preg_match( '/PGDS mine pending|PGDS list pending</', $desk_card[3] ), '"Chờ duyệt, cả ban" leaves out articles addressed to the editor' );
 	$assert( in_array( $editor, wp_list_pluck( pgds_assignable_reviewers(), 'ID' ), true ) && ! in_array( $admin, wp_list_pluck( pgds_assignable_reviewers(), 'ID' ), true ) && ! array_filter( pgds_assignable_reviewers(), static fn( $u ) => 0 === pgds_sanitize_assignee( $u->ID ) ), 'pgds_assignable_reviewers() lists exactly the users pgds_sanitize_assignee() keeps' );
 	wp_set_current_user( $original_user );
+
+	/* Notification cache: only feed events invalidate it (review of PR #78). */
+	$feed_time = static function ( $user_id, $key ) {
+		foreach ( pgds_newsroom_notifications( $user_id ) as $item ) {
+			if ( $key === $item['key'] ) {
+				return (int) $item['time'];
+			}
+		}
+		return -1;
+	};
+	$feed_keys = static function ( $user_id ) {
+		return wp_list_pluck( pgds_newsroom_notifications( $user_id ), 'key' );
+	};
+	wp_set_current_user( $reporter );
+	pgds_newsroom_notifications( $reporter );
+	apply_filters( 'pgds_unread_notification_count', 0, $reporter );
+	$version = pgds_notifications_version();
+	update_post_meta( $ids['draft'], '_edit_lock', time() . ':' . $editor ); // What the editor heartbeat writes.
+	$assert( $version === pgds_notifications_version() && is_array( pgds_notifications_cache_get( 'feed', $reporter, $version ) ), 'a heartbeat _edit_lock write keeps the cached feed' );
+	global $wpdb;
+	$queries_before = $wpdb->num_queries;
+	apply_filters( 'pgds_unread_notification_count', 0, $reporter );
+	$assert( $wpdb->num_queries === $queries_before, sprintf( 'the bell reads the cached unread count without a query (%d queries)', $wpdb->num_queries - $queries_before ) );
+	wp_update_post(
+		array(
+			'ID'          => $ids['draft'],
+			'post_status' => 'pending',
+		)
+	);
+	$assert( $version !== pgds_notifications_version() && null === pgds_notifications_cache_get( 'feed', $reporter, pgds_notifications_version() ), 'a status transition invalidates the cached feed' );
+	wp_update_post(
+		array(
+			'ID'          => $ids['draft'],
+			'post_status' => 'draft',
+		)
+	);
+	$version = pgds_notifications_version();
+	pgds_workflow_add_note( $ids['publish'], 'Ghi chú kiểm thử bộ nhớ đệm.' );
+	$assert( $version !== pgds_notifications_version(), 'a new Note invalidates the cached feeds' );
+
+	/* Stable event stamps. */
+	$assert( '' !== (string) get_post_meta( $ids['returned'], '_pgds_returned_at', true ) && '' !== (string) get_post_meta( $ids['unpublished'], '_pgds_unpublished_at', true ), 'Trả bài and Gỡ bài stamp _pgds_returned_at and _pgds_unpublished_at' );
+	$assert( $feed_time( $reporter, 'returned-' . $ids['returned'] ) === pgds_admin_gmt_timestamp( (string) get_post_meta( $ids['returned'], '_pgds_returned_at', true ) ) && $feed_time( $reporter, 'unpublished-' . $ids['unpublished'] ) === pgds_admin_gmt_timestamp( (string) get_post_meta( $ids['unpublished'], '_pgds_unpublished_at', true ) ), 'returned and taken-down notifications use the handler stamps' );
+	$assert( '' !== (string) get_post_meta( $ids['publish'], '_pgds_published_at', true ), 'publishing stamps _pgds_published_at' );
+	$backdated = $make( 'PGDS list backdated publish', 'draft', $reporter );
+	wp_set_current_user( $admin ); // QTV publishes the reporter's article.
+	wp_update_post(
+		array(
+			'ID'            => $backdated,
+			'post_status'   => 'publish',
+			'post_date'     => wp_date( 'Y-m-d H:i:s', time() - 10 * DAY_IN_SECONDS ),
+			'post_date_gmt' => gmdate( 'Y-m-d H:i:s', time() - 10 * DAY_IN_SECONDS ),
+		)
+	);
+	wp_set_current_user( $reporter );
+	$assert( 'publish' === get_post_status( $backdated ) && abs( $feed_time( $reporter, 'published-' . $backdated ) - time() ) <= 5, sprintf( 'a backdated publish takes the time of the publish, not its post date (%d vs %d)', $feed_time( $reporter, 'published-' . $backdated ), time() ) );
+	$hour_ago = gmdate( 'Y-m-d H:i:s', time() - HOUR_IN_SECONDS );
+	update_post_meta( $ids['future'], '_pgds_scheduled_at', $hour_ago );
+	wp_update_post(
+		array(
+			'ID'            => $ids['future'],
+			'post_date'     => wp_date( 'Y-m-d H:i:s', time() + 5 * DAY_IN_SECONDS ),
+			'post_date_gmt' => gmdate( 'Y-m-d H:i:s', time() + 5 * DAY_IN_SECONDS ),
+		)
+	);
+	$assert( 'future' === get_post_status( $ids['future'] ) && strcmp( (string) get_post_meta( $ids['future'], '_pgds_scheduled_at', true ), $hour_ago ) > 0, 'a future → future reschedule restamps _pgds_scheduled_at' );
+	update_post_meta( $ids['pending'], '_pgds_submitted_at', $hour_ago );
+	$version = pgds_notifications_version();
+	update_post_meta( $ids['pending'], '_pgds_assignee', $colleague );
+	$assert( strcmp( (string) get_post_meta( $ids['pending'], '_pgds_submitted_at', true ), $hour_ago ) > 0 && $version !== pgds_notifications_version(), 'changing "Gửi cho" on a pending article restamps _pgds_submitted_at and invalidates the feeds' );
+
+	/* A departed assignee falls back to the whole desk. */
+	( new WP_User( $colleague ) )->set_role( 'pgds_reporter' );
+	pgds_bump_notifications_version(); // Role changes are not feed events; the short cache lifetime covers them.
+	wp_set_current_user( $editor );
+	$assert( in_array( 'submitted-' . $ids['pending'], $feed_keys( $editor ), true ), 'an article addressed to a departed editor notifies the whole desk' );
+	$pending_html = $request( $editor, 'admin.php?page=pgds-articles&status=pending' )['body'];
+	$row_html     = preg_match( '/<article class="pgds-row" data-post="' . $ids['pending'] . '".*?<\/article>/s', $pending_html, $rm ) ? $rm[0] : '';
+	$assert( str_contains( $row_html, 'Gửi cho Ban biên tập' ), 'the row of an article addressed to a departed editor says "Gửi cho Ban biên tập"' );
+
+	/* No notifications about the viewer's own actions. */
+	$own_pending = $make( 'PGDS list editor own pending', 'pending', $editor );
+	$assert( ! in_array( 'submitted-' . $own_pending, $feed_keys( $editor ), true ), 'an editor is not notified of their own submission' );
+	wp_set_current_user( $admin );
+	$admin_own = $make( 'PGDS list admin own publish', 'publish', $admin );
+	$assert( $admin === (int) get_post_meta( $admin_own, '_pgds_published_by', true ) && ! in_array( 'published-' . $admin_own, $feed_keys( $admin ), true ), 'an author is not notified of publishing their own article' );
+
+	/* `_pgds_assignee` stays out of public REST reads. */
+	wp_set_current_user( 0 );
+	$rest_request = new WP_REST_Request( 'GET', '/wp/v2/posts' );
+	$rest_request->set_param( 'include', array( $ids['publish'] ) );
+	$public = rest_get_server()->response_to_data( rest_do_request( $rest_request ), false );
+	$assert( isset( $public[0]['id'] ) && $ids['publish'] === (int) $public[0]['id'] && ! array_key_exists( '_pgds_assignee', (array) ( $public[0]['meta'] ?? array() ) ), 'anonymous GET /wp/v2/posts does not include _pgds_assignee' );
+	wp_set_current_user( $editor );
+	$edit_request = new WP_REST_Request( 'GET', '/wp/v2/posts/' . $ids['publish'] );
+	$edit_request->set_param( 'context', 'edit' );
+	$edit = rest_get_server()->response_to_data( rest_do_request( $edit_request ), false );
+	$assert( array_key_exists( '_pgds_assignee', (array) ( $edit['meta'] ?? array() ) ), 'an editor still reads _pgds_assignee with context=edit' );
+
+	/* Lịch xuất bản: the nearest proposals still ahead, never past ones. */
+	$past_proposal = $make( 'PGDS list past proposal', 'pending', $other );
+	update_post_meta( $past_proposal, '_pgds_proposed_date', wp_date( 'Y-m-d H:i:s', time() - HOUR_IN_SECONDS ) );
+	$proposals = array();
+	for ( $i = 1; $i <= 21; $i++ ) {
+		// The nearest proposal belongs to the oldest article: a query by post date would drop it.
+		$proposals[ $i ] = $make( 'PGDS list proposal ' . $i, 'pending', $other, array( 'post_date' => wp_date( 'Y-m-d H:i:s', time() - ( 30 - $i ) * MINUTE_IN_SECONDS ) ) );
+		update_post_meta( $proposals[ $i ], '_pgds_proposed_date', wp_date( 'Y-m-d H:i:s', time() + $i * HOUR_IN_SECONDS ) );
+	}
+	$schedule_items = pgds_newsroom_schedule( $admin );
+	$schedule_ids   = wp_list_pluck( wp_list_pluck( $schedule_items, 'post' ), 'ID' );
+	$schedule_times = wp_list_pluck( $schedule_items, 'time' );
+	$assert( in_array( $proposals[1], $schedule_ids, true ) && ! in_array( $past_proposal, $schedule_ids, true ) && min( $schedule_times ) >= time() - 60, 'Lịch xuất bản keeps the nearest upcoming proposals and drops past ones' );
+	wp_set_current_user( $original_user );
+
+	/* Surface-menu leftovers are gone. */
+	$assert( ! function_exists( 'pgds_pending_menu_bubbles' ) && ! function_exists( 'pgds_editorial_pending_counts' ) && ! function_exists( 'pgds_editorial_parent_file' ), 'the surface-menu badge, count and parent-file helpers are removed' );
 
 	/* Pagination: 20 rows per page; the count is the total across pages. */
 	$pager = $create_user( 'pgds_reporter', 'Đỗ Khánh Linh' );

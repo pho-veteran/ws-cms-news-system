@@ -637,8 +637,10 @@ function pgds_render_pending_dashboard_widget() {
 
 	if ( $query->found_posts > count( $query->posts ) ) {
 		printf(
-			'<p>%s</p>',
-			esc_html( sprintf( 'Còn %d bài khác đang chờ duyệt — xem trong từng mục Bài viết / E-magazine / Video / Vietnam Buddhism.', $query->found_posts - count( $query->posts ) ) )
+			'<p>%1$s <a href="%2$s">%3$s</a></p>',
+			esc_html( sprintf( 'Còn %d bài khác đang chờ duyệt.', $query->found_posts - count( $query->posts ) ) ),
+			esc_url( pgds_articles_url( 'pending' ) ),
+			esc_html( 'Xem tất cả bài chờ duyệt' )
 		);
 	}
 }

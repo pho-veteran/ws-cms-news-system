@@ -8,6 +8,16 @@
  * time the user last marked them read (`pgds_notifications_read_at` user meta). The unread
  * count also drives the red dot on the topbar bell (D6).
  *
+ * Every notification time comes from a GMT stamp written on the event itself (see
+ * pgds_newsroom_record_event_times() and the workflow handlers), never from `post_modified`,
+ * so saving an article does not turn a read notification unread.
+ *
+ * Caching: the feed and the unread count are cached per user under `pgds_notifications_version`,
+ * an option bumped only by events that change a feed (status transitions of articles, the
+ * workflow handlers, Notes, "Gửi cho" changes, "Đánh dấu đã đọc"). Unrelated writes such as the
+ * editor heartbeat's `_edit_lock` leave it alone. The bell reads the cached count and builds the
+ * feed only on a miss.
+ *
  * @package pgds
  */
 
@@ -18,12 +28,94 @@ if ( ! defined( 'ABSPATH' ) ) {
 /** How far back the feed looks. */
 const PGDS_NOTIFICATION_DAYS = 30;
 
+/* ===========================================================================
+ * Cache version and per-user cache.
+ * ======================================================================== */
+
 /**
- * Record when an article was scheduled or submitted, so notifications keep a stable time.
+ * Current notifications version.
  *
- * `post_modified` moves on every save, which made read notifications unread again. These GMT
- * stamps change only on the transition itself: `_pgds_scheduled_at` when an article becomes
- * scheduled, `_pgds_submitted_at` every time it is sent for review.
+ * @return string
+ */
+function pgds_notifications_version() {
+	$version = (string) get_option( 'pgds_notifications_version', '' );
+
+	return '' !== $version ? $version : pgds_bump_notifications_version();
+}
+
+/**
+ * Invalidate every cached feed and unread count.
+ *
+ * @return string New version.
+ */
+function pgds_bump_notifications_version() {
+	$version = sprintf( '%.6F-%d', microtime( true ), wp_rand() );
+	update_option( 'pgds_notifications_version', $version, true );
+
+	return $version;
+}
+
+/**
+ * Cache key of one per-user value.
+ *
+ * @param string $name    feed|unread.
+ * @param int    $user_id User ID.
+ * @return string
+ */
+function pgds_notifications_cache_key( $name, $user_id ) {
+	return 'pgds_notif_' . $name . '_' . (int) $user_id;
+}
+
+/**
+ * Read a per-user cached value stored under one fingerprint.
+ *
+ * With a persistent object cache the value lives there; without one, in a short transient.
+ *
+ * @param string $name        feed|unread.
+ * @param int    $user_id     User ID.
+ * @param string $fingerprint Version the value must have been stored under.
+ * @return mixed|null Null on a miss.
+ */
+function pgds_notifications_cache_get( $name, $user_id, $fingerprint ) {
+	$key = pgds_notifications_cache_key( $name, $user_id );
+	$hit = wp_using_ext_object_cache() ? wp_cache_get( $key, 'pgds' ) : get_transient( $key );
+
+	return is_array( $hit ) && isset( $hit['v'], $hit['data'] ) && $hit['v'] === $fingerprint ? $hit['data'] : null;
+}
+
+/**
+ * Store a per-user value under one fingerprint.
+ *
+ * @param string $name        feed|unread.
+ * @param int    $user_id     User ID.
+ * @param string $fingerprint Version.
+ * @param mixed  $data        Value.
+ */
+function pgds_notifications_cache_set( $name, $user_id, $fingerprint, $data ) {
+	$key   = pgds_notifications_cache_key( $name, $user_id );
+	$value = array(
+		'v'    => $fingerprint,
+		'data' => $data,
+	);
+	if ( wp_using_ext_object_cache() ) {
+		wp_cache_set( $key, $value, 'pgds', 5 * MINUTE_IN_SECONDS );
+	} else {
+		set_transient( $key, $value, MINUTE_IN_SECONDS );
+	}
+}
+
+/* ===========================================================================
+ * Event stamps and version bumps.
+ * ======================================================================== */
+
+/**
+ * Record when an article was submitted, scheduled or published, and by whom.
+ *
+ * GMT stamps that change only on the transition itself: `_pgds_submitted_at` every time the
+ * article is sent for review, `_pgds_scheduled_at` / `_pgds_scheduled_by` when it becomes
+ * scheduled, `_pgds_published_at` / `_pgds_published_by` when it goes live (a backdated or
+ * re-published article keeps its post date but gets the real time of the event). The actor is 0
+ * when cron publishes a scheduled article.
  *
  * @param string  $new_status New native status.
  * @param string  $old_status Previous native status.
@@ -39,32 +131,118 @@ function pgds_newsroom_record_event_times( $new_status, $old_status, $post ) {
 		// clears the approval right after this, at priority 10): that is a new submission.
 		if ( 'pending' === $new_status && get_current_user_id() && ! current_user_can( 'pgds_review_posts' ) && (int) get_post_meta( $post->ID, '_pgds_approved_by', true ) > 0 ) {
 			update_post_meta( $post->ID, '_pgds_submitted_at', $now );
+			pgds_bump_notifications_version();
 		}
 		return;
 	}
 	if ( 'future' === $new_status ) {
 		update_post_meta( $post->ID, '_pgds_scheduled_at', $now );
+		update_post_meta( $post->ID, '_pgds_scheduled_by', get_current_user_id() );
 	} elseif ( 'pending' === $new_status ) {
 		update_post_meta( $post->ID, '_pgds_submitted_at', $now );
+	} elseif ( 'publish' === $new_status ) {
+		update_post_meta( $post->ID, '_pgds_published_at', $now );
+		update_post_meta( $post->ID, '_pgds_published_by', get_current_user_id() );
 	}
 }
 add_action( 'transition_post_status', 'pgds_newsroom_record_event_times', 5, 3 );
 
 /**
+ * A status change of an article changes feeds. Runs after pgds_workflow_transition() (priority
+ * 10) has cleared the flags that no longer apply.
+ *
+ * @param string  $new_status New native status.
+ * @param string  $old_status Previous native status.
+ * @param WP_Post $post       Post.
+ */
+function pgds_newsroom_transition_bump( $new_status, $old_status, $post ) {
+	if ( $new_status !== $old_status && $post instanceof WP_Post && 'post' === $post->post_type ) {
+		pgds_bump_notifications_version();
+	}
+}
+add_action( 'transition_post_status', 'pgds_newsroom_transition_bump', 20, 3 );
+
+/**
+ * A scheduled article moved to another time (future → future): a new scheduling event.
+ *
+ * @param int     $post_id Post ID.
+ * @param WP_Post $after   Post after the update.
+ * @param WP_Post $before  Post before the update.
+ */
+function pgds_newsroom_record_reschedule( $post_id, $after, $before ) {
+	if ( ! $after instanceof WP_Post || ! $before instanceof WP_Post || 'post' !== $after->post_type ) {
+		return;
+	}
+	if ( 'future' !== $after->post_status || 'future' !== $before->post_status || $after->post_date_gmt === $before->post_date_gmt ) {
+		return;
+	}
+	update_post_meta( $post_id, '_pgds_scheduled_at', gmdate( 'Y-m-d H:i:s' ) );
+	update_post_meta( $post_id, '_pgds_scheduled_by', get_current_user_id() );
+	pgds_bump_notifications_version();
+}
+add_action( 'post_updated', 'pgds_newsroom_record_reschedule', 10, 3 );
+
+/**
+ * "Gửi cho" changed: the article reaches other editors, so it counts as a new submission while
+ * it waits for review.
+ *
+ * @param int|int[] $meta_id    Meta ID(s).
+ * @param int       $post_id    Post ID.
+ * @param string    $meta_key   Meta key.
+ * @param mixed     $meta_value New value.
+ */
+function pgds_newsroom_assignee_changed( $meta_id, $post_id, $meta_key, $meta_value ) {
+	unset( $meta_id );
+	if ( '_pgds_assignee' !== $meta_key || 'post' !== get_post_type( $post_id ) ) {
+		return;
+	}
+	// Adding "the whole desk" to an article that had no value changes nothing.
+	if ( 'added_post_meta' === current_action() && ! pgds_sanitize_assignee( $meta_value ) ) {
+		return;
+	}
+	if ( 'pending' === pgds_article_status_of( (int) $post_id ) ) {
+		update_post_meta( $post_id, '_pgds_submitted_at', gmdate( 'Y-m-d H:i:s' ) );
+	}
+	pgds_bump_notifications_version();
+}
+add_action( 'added_post_meta', 'pgds_newsroom_assignee_changed', 10, 4 );
+add_action( 'updated_post_meta', 'pgds_newsroom_assignee_changed', 10, 4 );
+add_action( 'deleted_post_meta', 'pgds_newsroom_assignee_changed', 10, 4 );
+
+/**
+ * A Note was added, edited or removed.
+ *
+ * @param int $comment_id Comment ID.
+ */
+function pgds_newsroom_note_changed( $comment_id ) {
+	$comment = get_comment( $comment_id );
+	if ( $comment instanceof WP_Comment && 'note' === $comment->comment_type ) {
+		pgds_bump_notifications_version();
+	}
+}
+add_action( 'wp_insert_comment', 'pgds_newsroom_note_changed' );
+add_action( 'edit_comment', 'pgds_newsroom_note_changed' );
+add_action( 'delete_comment', 'pgds_newsroom_note_changed' );
+
+add_action( 'pgds_workflow_changed', 'pgds_bump_notifications_version', 10, 0 );
+
+/**
  * Time of a recorded workflow event (GMT meta).
  *
- * Articles saved before the stamps existed fall back to their last change, written back once: an
- * article inserted straight into "future" carries its publication date as post_modified, so the
- * clamped value would otherwise follow the clock and resurface as unread on every load.
+ * Articles saved before a stamp existed fall back to `$fallback` (or their last change), written
+ * back once: an article inserted straight into "future" carries its publication date as
+ * post_modified, so the clamped value would otherwise follow the clock and resurface as unread on
+ * every load.
  *
- * @param WP_Post $post Post.
- * @param string  $key  Meta key holding a GMT "Y-m-d H:i:s" value.
+ * @param WP_Post $post     Post.
+ * @param string  $key      Meta key holding a GMT "Y-m-d H:i:s" value.
+ * @param int     $fallback Unix time to use when the stamp is missing (0: last change).
  * @return int Unix time.
  */
-function pgds_newsroom_event_time( WP_Post $post, $key ) {
+function pgds_newsroom_event_time( WP_Post $post, $key, $fallback = 0 ) {
 	$time = pgds_admin_gmt_timestamp( (string) get_post_meta( $post->ID, $key, true ) );
 	if ( ! $time || $time > time() ) {
-		$time = pgds_newsroom_modified_time( $post );
+		$time = $fallback > 0 ? min( time(), (int) $fallback ) : pgds_newsroom_modified_time( $post );
 		if ( $time > 0 ) {
 			update_post_meta( $post->ID, $key, gmdate( 'Y-m-d H:i:s', $time ) );
 		}
@@ -119,29 +297,47 @@ function pgds_newsroom_post_link( WP_Post $post ) {
 }
 
 /**
- * Latest workflow reason Note ("Trả bài: …" / "Gỡ bài: …") on an article.
+ * Times of the latest workflow reason Note ("Trả bài: …" / "Gỡ bài: …") of several articles, in
+ * one query. Only articles returned or taken down before `_pgds_returned_at` /
+ * `_pgds_unpublished_at` existed need it.
  *
- * @param int    $post_id Post ID.
- * @param string $prefix  Note prefix.
- * @return WP_Comment|null
+ * @param array<int,string> $prefixes Post ID => note prefix.
+ * @return array<int,int> Post ID => Unix time.
  */
-function pgds_newsroom_reason_note( $post_id, $prefix ) {
+function pgds_newsroom_reason_note_times( array $prefixes ) {
+	if ( ! $prefixes ) {
+		return array();
+	}
+	$times = array();
 	foreach ( get_comments(
 		array(
-			'post_id' => $post_id,
-			'type'    => 'note',
-			'status'  => 'all',
-			'orderby' => 'comment_date_gmt',
-			'order'   => 'DESC',
-			'number'  => 10,
+			'post__in'                  => array_map( 'intval', array_keys( $prefixes ) ),
+			'type'                      => 'note',
+			'status'                    => 'all',
+			'orderby'                   => 'comment_date_gmt',
+			'order'                     => 'DESC',
+			'no_found_rows'             => true,
+			'update_comment_meta_cache' => false,
 		)
 	) as $note ) {
-		if ( 0 === strpos( (string) $note->comment_content, $prefix . ':' ) ) {
-			return $note;
+		$post_id = (int) $note->comment_post_ID;
+		if ( ! isset( $times[ $post_id ] ) && 0 === strpos( (string) $note->comment_content, $prefixes[ $post_id ] . ':' ) ) {
+			$times[ $post_id ] = pgds_admin_gmt_timestamp( $note->comment_date_gmt );
 		}
 	}
 
-	return null;
+	return $times;
+}
+
+/**
+ * Whether a notification is about the viewer's own action.
+ *
+ * @param mixed $actor   Stored actor ID.
+ * @param int   $user_id Viewer.
+ * @return bool
+ */
+function pgds_newsroom_is_own_action( $actor, $user_id ) {
+	return (int) $actor > 0 && (int) $actor === (int) $user_id;
 }
 
 /**
@@ -151,16 +347,12 @@ function pgds_newsroom_reason_note( $post_id, $prefix ) {
  * @return array<int,array{key:string,time:int,kind:string,icon:string,html:string}>
  */
 function pgds_newsroom_notifications( $user_id ) {
-	static $memo = array();
-
-	$user_id   = (int) $user_id;
-	$cache_key = 'pgds_notifications:' . $user_id . ':' . wp_cache_get_last_changed( 'posts' ) . ':' . wp_cache_get_last_changed( 'comment' );
-	if ( isset( $memo[ $cache_key ] ) ) {
-		return $memo[ $cache_key ];
-	}
-	$cached = wp_cache_get( $cache_key, 'pgds' );
+	$user_id = (int) $user_id;
+	$version = pgds_notifications_version();
+	// Links depend on the current user's rights, so only a user's own feed is cached.
+	$cacheable = get_current_user_id() === $user_id;
+	$cached    = $cacheable ? pgds_notifications_cache_get( 'feed', $user_id, $version ) : null;
 	if ( is_array( $cached ) ) {
-		$memo[ $cache_key ] = $cached;
 		return $cached;
 	}
 
@@ -196,40 +388,65 @@ function pgds_newsroom_notifications( $user_id ) {
 			'suppress_filters' => false,
 		)
 	);
+	// Articles returned or taken down before their GMT stamp existed: one Notes query for all.
+	$legacy = array();
+	foreach ( $own as $post ) {
+		$status = pgds_article_status_of( $post );
+		if ( 'returned' === $status && '' === (string) get_post_meta( $post->ID, '_pgds_returned_at', true ) ) {
+			$legacy[ $post->ID ] = 'Trả bài';
+		} elseif ( 'unpublished' === $status && '' === (string) get_post_meta( $post->ID, '_pgds_unpublished_at', true ) ) {
+			$legacy[ $post->ID ] = 'Gỡ bài';
+		}
+	}
+	$reason_times = pgds_newsroom_reason_note_times( $legacy );
+
 	foreach ( $own as $post ) {
 		$status = pgds_article_status_of( $post );
 		$link   = pgds_newsroom_post_link( $post );
 		switch ( $status ) {
 			case 'returned':
-				$note = pgds_newsroom_reason_note( $post->ID, 'Trả bài' );
+				$by = get_post_meta( $post->ID, '_pgds_returned_by', true );
+				if ( pgds_newsroom_is_own_action( $by, $user_id ) ) {
+					break;
+				}
 				$add(
 					'returned-' . $post->ID,
-					$note ? pgds_admin_gmt_timestamp( $note->comment_date_gmt ) : pgds_newsroom_modified_time( $post ),
+					pgds_newsroom_event_time( $post, '_pgds_returned_at', $reason_times[ $post->ID ] ?? 0 ),
 					'bad',
 					'message',
-					$name( get_post_meta( $post->ID, '_pgds_returned_by', true ) ) . ' đã trả bài ' . $link . ' kèm ghi chú.'
+					$name( $by ) . ' đã trả bài ' . $link . ' kèm ghi chú.'
 				);
 				break;
 			case 'unpublished':
-				$note = pgds_newsroom_reason_note( $post->ID, 'Gỡ bài' );
+				$by = get_post_meta( $post->ID, '_pgds_unpublished_by', true );
+				if ( pgds_newsroom_is_own_action( $by, $user_id ) ) {
+					break;
+				}
 				$add(
 					'unpublished-' . $post->ID,
-					$note ? pgds_admin_gmt_timestamp( $note->comment_date_gmt ) : pgds_newsroom_modified_time( $post ),
+					pgds_newsroom_event_time( $post, '_pgds_unpublished_at', $reason_times[ $post->ID ] ?? 0 ),
 					'bad',
 					'x',
-					$name( get_post_meta( $post->ID, '_pgds_unpublished_by', true ) ) . ' đã gỡ bài ' . $link . ' khỏi trang kèm ghi chú.'
+					$name( $by ) . ' đã gỡ bài ' . $link . ' khỏi trang kèm ghi chú.'
 				);
 				break;
 			case 'ready':
+				$by = get_post_meta( $post->ID, '_pgds_approved_by', true );
+				if ( pgds_newsroom_is_own_action( $by, $user_id ) ) {
+					break;
+				}
 				$add(
 					'approved-' . $post->ID,
 					pgds_admin_gmt_timestamp( (string) get_post_meta( $post->ID, '_pgds_approved_at', true ) ),
 					'ok',
 					'check',
-					$name( get_post_meta( $post->ID, '_pgds_approved_by', true ) ) . ' đã duyệt ' . $link . '. Bài chờ quản trị viên xuất bản.'
+					$name( $by ) . ' đã duyệt ' . $link . '. Bài chờ quản trị viên xuất bản.'
 				);
 				break;
 			case 'future':
+				if ( pgds_newsroom_is_own_action( get_post_meta( $post->ID, '_pgds_scheduled_by', true ), $user_id ) ) {
+					break;
+				}
 				$add(
 					'future-' . $post->ID,
 					pgds_newsroom_event_time( $post, '_pgds_scheduled_at' ),
@@ -239,7 +456,10 @@ function pgds_newsroom_notifications( $user_id ) {
 				);
 				break;
 			case 'publish':
-				$add( 'published-' . $post->ID, pgds_admin_gmt_timestamp( $post->post_date_gmt ), 'ok', 'globe', 'Bài ' . $link . ' đã được xuất bản.' );
+				if ( pgds_newsroom_is_own_action( get_post_meta( $post->ID, '_pgds_published_by', true ), $user_id ) ) {
+					break;
+				}
+				$add( 'published-' . $post->ID, pgds_newsroom_event_time( $post, '_pgds_published_at', pgds_admin_gmt_timestamp( $post->post_date_gmt ) ), 'ok', 'globe', 'Bài ' . $link . ' đã được xuất bản.' );
 				break;
 		}
 	}
@@ -262,8 +482,9 @@ function pgds_newsroom_notifications( $user_id ) {
 			) + pgds_article_status_query_args( 'pending' )
 		);
 		foreach ( $submitted as $post ) {
-			$assignee = (int) get_post_meta( $post->ID, '_pgds_assignee', true );
-			if ( $assignee && $assignee !== $user_id ) {
+			// A departed or demoted assignee falls back to the whole desk.
+			$assignee = pgds_sanitize_assignee( get_post_meta( $post->ID, '_pgds_assignee', true ) );
+			if ( ( $assignee && $assignee !== $user_id ) || (int) $post->post_author === $user_id ) {
 				continue;
 			}
 			$add(
@@ -290,13 +511,17 @@ function pgds_newsroom_notifications( $user_id ) {
 			) + pgds_article_status_query_args( 'ready' )
 		);
 		foreach ( $ready as $post ) {
+			$by = get_post_meta( $post->ID, '_pgds_approved_by', true );
+			if ( pgds_newsroom_is_own_action( $by, $user_id ) ) {
+				continue;
+			}
 			$proposed = pgds_article_proposed_time( $post->ID );
 			$add(
 				'ready-' . $post->ID,
 				pgds_admin_gmt_timestamp( (string) get_post_meta( $post->ID, '_pgds_approved_at', true ) ),
 				'',
 				'check',
-				$name( get_post_meta( $post->ID, '_pgds_approved_by', true ) ) . ' đã duyệt ' . pgds_newsroom_post_link( $post ) . ( $proposed ? esc_html( ', đề xuất đăng ' . pgds_admin_time( $proposed ) ) : '' ) . '.'
+				$name( $by ) . ' đã duyệt ' . pgds_newsroom_post_link( $post ) . ( $proposed ? esc_html( ', đề xuất đăng ' . pgds_admin_time( $proposed ) ) : '' ) . '.'
 			);
 		}
 	}
@@ -319,6 +544,7 @@ function pgds_newsroom_notifications( $user_id ) {
 			),
 		)
 	);
+	_prime_post_caches( array_unique( array_map( 'intval', wp_list_pluck( $notes, 'comment_post_ID' ) ) ), false, true );
 	foreach ( $notes as $note ) {
 		$content = trim( wp_strip_all_tags( (string) $note->comment_content ) );
 		$post    = get_post( (int) $note->comment_post_ID );
@@ -351,8 +577,9 @@ function pgds_newsroom_notifications( $user_id ) {
 	);
 	$items = array_slice( $items, 0, 30 );
 
-	wp_cache_set( $cache_key, $items, 'pgds', MINUTE_IN_SECONDS );
-	$memo[ $cache_key ] = $items;
+	if ( $cacheable ) {
+		pgds_notifications_cache_set( 'feed', $user_id, $version, $items );
+	}
 
 	return $items;
 }
@@ -368,22 +595,29 @@ function pgds_notifications_read_at( $user_id ) {
 }
 
 /**
- * Unread notifications for the bell (D6).
+ * Unread notifications for the bell (D6), from the per-user cache; the feed is built only on a
+ * miss. The read mark is part of the fingerprint, so a new mark is never served a stale count.
  *
  * @param int $count   Count so far.
  * @param int $user_id User ID.
  * @return int
  */
 function pgds_unread_notification_count( $count, $user_id ) {
-	$read_at = pgds_notifications_read_at( $user_id );
-	$unread  = 0;
-	foreach ( pgds_newsroom_notifications( $user_id ) as $item ) {
-		if ( (int) $item['time'] > $read_at ) {
-			++$unread;
+	$user_id     = (int) $user_id;
+	$read_at     = pgds_notifications_read_at( $user_id );
+	$fingerprint = pgds_notifications_version() . '|' . $read_at;
+	$unread      = pgds_notifications_cache_get( 'unread', $user_id, $fingerprint );
+	if ( null === $unread ) {
+		$unread = 0;
+		foreach ( pgds_newsroom_notifications( $user_id ) as $item ) {
+			if ( (int) $item['time'] > $read_at ) {
+				++$unread;
+			}
 		}
+		pgds_notifications_cache_set( 'unread', $user_id, $fingerprint, $unread );
 	}
 
-	return (int) $count + $unread;
+	return (int) $count + (int) $unread;
 }
 add_filter( 'pgds_unread_notification_count', 'pgds_unread_notification_count', 10, 2 );
 
@@ -396,6 +630,7 @@ function pgds_handle_notifications_read() {
 		wp_die( esc_html( 'Bạn không có quyền thực hiện thao tác này.' ), '', array( 'response' => 403 ) );
 	}
 	update_user_meta( get_current_user_id(), 'pgds_notifications_read_at', time() );
+	pgds_bump_notifications_version();
 	wp_safe_redirect( admin_url( 'admin.php?page=pgds-newsroom' ) );
 	exit;
 }
@@ -595,6 +830,7 @@ function pgds_newsroom_schedule( $user_id ) {
 		);
 	}
 
+	// The nearest proposals still ahead, in order (the stored site-local format sorts as text).
 	$proposed = get_posts(
 		array_merge(
 			array(
@@ -602,11 +838,16 @@ function pgds_newsroom_schedule( $user_id ) {
 				'post_status'      => 'pending',
 				'posts_per_page'   => 20,
 				'meta_query'       => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
-					array(
+					'pgds_proposed' => array(
 						'key'     => '_pgds_proposed_date',
-						'value'   => '',
-						'compare' => '!=',
+						'value'   => wp_date( 'Y-m-d H:i:s' ),
+						'compare' => '>=',
+						'type'    => 'DATETIME',
 					),
+				),
+				'orderby'          => array(
+					'pgds_proposed' => 'ASC',
+					'ID'            => 'ASC',
 				),
 				'suppress_filters' => false,
 			),
