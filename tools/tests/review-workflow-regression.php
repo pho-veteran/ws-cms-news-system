@@ -350,18 +350,9 @@ try {
 		$assert( ! current_user_can( 'edit_post', $teaching_id ), 'D12: a reporter cannot edit a published teaching' );
 	}
 
-	/* Badges, widget and the completeness fallback follow the reviewer capability. */
-	global $menu;
-	$previous_menu = $menu;
-	$menu          = array( array( 'Bài viết', '', '', '', '', 'menu-posts-article' ) );
-	wp_set_current_user( $editor );
-	pgds_pending_menu_bubbles();
-	$assert( str_contains( $menu[0][0], 'awaiting-mod' ), 'editors see the pending-count badge' );
-	$menu = array( array( 'Bài viết', '', '', '', '', 'menu-posts-article' ) );
-	wp_set_current_user( $reporter );
-	pgds_pending_menu_bubbles();
-	$assert( ! str_contains( $menu[0][0], 'awaiting-mod' ), 'reporters do not see the pending-count badge' );
-	$menu = $previous_menu;
+	/* Widget and the completeness fallback follow the reviewer capability. The per-surface menu
+	   badges went with the surface menus (Phase 3, #65); the "Bài viết" sub-menu carries the counts. */
+	$assert( ! function_exists( 'pgds_pending_menu_bubbles' ) && ! has_action( 'admin_menu', 'pgds_pending_menu_bubbles' ), 'the per-surface pending badges are gone with the surface menus' );
 
 	require_once ABSPATH . 'wp-admin/includes/admin.php';
 	require_once ABSPATH . 'wp-admin/includes/dashboard.php';

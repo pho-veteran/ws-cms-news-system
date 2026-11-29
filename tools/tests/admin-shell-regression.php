@@ -213,6 +213,8 @@ try {
 		array( 'pv', 'edit.php', array(), 'redirect', 'page=pgds-articles' ),
 		array( 'qtv', 'edit.php', array( 'post_type' => 'post', 'post_status' => 'pending' ), 'redirect', 'status=pending' ),
 		array( 'btv', 'edit.php', array( 'post_type' => 'post', 'trashed' => '1' ), 'redirect', 'page=pgds-articles' ),
+		array( 'btv', 'edit.php', array( 'post_type' => 'post', 'pgds_surface' => 'video' ), 'redirect', 'type=video' ),
+		array( 'pv', 'edit.php', array( 'post_type' => 'post', 'post_status' => 'draft', 'pgds_surface' => 'emagazine' ), 'redirect', 'status=draft&type=emagazine' ),
 		array( 'btv', 'edit.php', array( 'post_type' => 'page' ), 'deny', '' ),
 		array( 'btv', 'post-new.php', array( 'post_type' => 'page' ), 'deny', '' ),
 		array( 'btv', 'edit.php', array( 'post_type' => 'pgds_teaching' ), 'allow', '' ),

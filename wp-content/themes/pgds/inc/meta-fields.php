@@ -1272,6 +1272,7 @@ function pgds_render_meta_box( $post ) {
 		esc_url( pgds_editorial_list_url( $surface ) ),
 		esc_html( $english ? 'Back to Vietnam Buddhism' : 'Quay lại danh sách ' . pgds_editorial_surfaces()[ $surface ]['label'] )
 	);
+	pgds_render_review_controls( $post );
 	pgds_render_classification_control( $post, $surface );
 	if ( 'emagazine' === $surface ) {
 		echo '<div class="notice notice-info inline"><p>';

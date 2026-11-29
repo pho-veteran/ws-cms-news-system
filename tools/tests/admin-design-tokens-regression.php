@@ -131,6 +131,25 @@ foreach ( array( 'fs-xs' => '12px', 'fs-sm' => '13px', 'fs-md' => '14px', 'fs-lg
 	$check( $size === $resolve( $name ), sprintf( '--pgds-%s is %s', $name, $size ) );
 }
 
+/* ---- Status dots and control heights (cms-visual-parity.md section 5). ---- */
+$status_dots = array(
+	'st-draft'       => '#a1a1aa',
+	'st-returned'    => '#dc2626',
+	'st-pending'     => '#d97706',
+	'st-ready'       => '#2563eb',
+	'st-future'      => '#7c3aed',
+	'st-publish'     => '#16a34a',
+	'st-unpublished' => '#3f3f46',
+	'st-trash'       => '#d4d4d8',
+);
+foreach ( $status_dots as $name => $value ) {
+	$actual = $resolve( $name );
+	$check( null !== $actual && $normalize( $actual ) === $value, sprintf( '--pgds-%s is %s (got %s)', $name, $value, null === $actual ? 'nothing' : $actual ) );
+}
+foreach ( array( 'control-h' => '36px', 'control-h-sm' => '32px', 'topbar-h' => '56px', 'rail-w' => '240px' ) as $name => $size ) {
+	$check( $size === $resolve( $name ), sprintf( '--pgds-%s is %s', $name, $size ) );
+}
+
 /* ---- Closed palette: hex colours outside :root must be DESIGN.md colours. ---- */
 $palette = array();
 foreach ( (array) ( $tokens['colors'] ?? array() ) as $value ) {

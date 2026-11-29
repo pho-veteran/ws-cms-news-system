@@ -573,44 +573,8 @@ add_action( 'wp_after_insert_post', 'pgds_enforce_pending_completeness', 20, 4 )
 
 /* ===========================================================================
  * Review queue for reviewers (editors and administrators).
+ * The pending counts now sit on the "Bài viết" status sub-menu (editorial-status.php, admin-shell.php).
  * ======================================================================== */
-
-/**
- * Show a pending-count bubble on each editorial menu for reviewers.
- */
-function pgds_pending_menu_bubbles() {
-	global $menu;
-
-	if ( ! current_user_can( 'pgds_review_posts' ) || ! is_array( $menu ) ) {
-		return;
-	}
-
-	$counts = pgds_editorial_pending_counts();
-	foreach ( $menu as $index => $item ) {
-		$hook_id = isset( $item[5] ) ? (string) $item[5] : '';
-		if ( 0 !== strpos( $hook_id, 'menu-posts-' ) ) {
-			continue;
-		}
-
-		$surface = pgds_sanitize_editorial_surface( substr( $hook_id, strlen( 'menu-posts-' ) ) );
-		if ( ! $surface ) {
-			continue;
-		}
-
-		$count = $counts[ $surface ];
-		if ( $count < 1 ) {
-			continue;
-		}
-
-		$menu[ $index ][0] .= sprintf(
-			' <span class="awaiting-mod count-%1$d"><span class="pending-count" aria-hidden="true">%2$s</span><span class="screen-reader-text">%3$s</span></span>',
-			$count,
-			esc_html( number_format_i18n( $count ) ),
-			esc_html( sprintf( '%d bài chờ duyệt', $count ) )
-		);
-	}
-}
-add_action( 'admin_menu', 'pgds_pending_menu_bubbles', 999 );
 
 /**
  * Register the "Bài chờ duyệt" dashboard widget for reviewers.
@@ -673,8 +637,10 @@ function pgds_render_pending_dashboard_widget() {
 
 	if ( $query->found_posts > count( $query->posts ) ) {
 		printf(
-			'<p>%s</p>',
-			esc_html( sprintf( 'Còn %d bài khác đang chờ duyệt — xem trong từng mục Bài viết / E-magazine / Video / Vietnam Buddhism.', $query->found_posts - count( $query->posts ) ) )
+			'<p>%1$s <a href="%2$s">%3$s</a></p>',
+			esc_html( sprintf( 'Còn %d bài khác đang chờ duyệt.', $query->found_posts - count( $query->posts ) ) ),
+			esc_url( pgds_articles_url( 'pending' ) ),
+			esc_html( 'Xem tất cả bài chờ duyệt' )
 		);
 	}
 }
