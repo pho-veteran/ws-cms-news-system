@@ -476,7 +476,19 @@ try {
 	$assert( str_contains( $review_js, "'return' === action" ) && str_contains( $review_js, 'getCurrentPostAttribute( \'date\' )' ), 'Trả bài… reverts the date edit to the stored date before the pre-save' );
 	$assert( str_contains( $review_js, 'didPostSaveRequestFail' ) && str_contains( $review_js, "'pgds-review-save-failed'" ), 'a failed pre-save stops the review action with a notice' );
 	$assert( str_contains( $review_js, "'unpublish' === action" ) && str_contains( $review_js, 'clearEntityRecordEdits' ), 'Gỡ bài… discards unsaved edits instead of saving them' );
-	$assert( str_contains( $review_js, "closest( '#pgds_article_meta' )" ) && str_contains( $review_js, 'metaBoxChanged' ), 'edits in the PGDS meta box force the pre-save' );
+	$assert( str_contains( $review_js, "closest( '#pgds_article_meta, [data-pgds-moved]' )" ) && str_contains( $review_js, 'metaBoxChanged' ), 'edits in the PGDS meta box, also in the parts moved into the panel tabs, force the pre-save' );
+	/* Mockup layout over the block editor (D14). */
+	$mockup_js = (string) file_get_contents( get_template_directory() . '/assets/admin/editor-mockup.js' );
+	$assert( str_contains( $page, 'editor-mockup.js' ) && str_contains( $page, 'window.pgdsEditorMockup = ' ) && str_contains( $page, 'editor-mockup.css' ), 'QTV editor page loads the mockup layout with its configuration' );
+	$assert( str_contains( $mockup_js, "setAttribute( 'form', form.id )" ) && str_contains( $mockup_js, '.metabox-location-normal' ) && str_contains( $mockup_js, 'pgds-ed-parking' ), 'moved meta-box controls keep the meta-box form as their form owner, also while parked' );
+	$assert( str_contains( $mockup_js, 'PluginDocumentSettingPanel' ) && str_contains( $mockup_js, 'edit-post/collab-history-sidebar' ) && ! preg_match( '/^\s*import\s/m', $mockup_js ), 'the panel tabs are document-setting panels, Trao đổi opens the native Notes, and the script imports nothing' );
+	$config_post = get_post( $pending );
+	wp_set_current_user( $admin );
+	$config = pgds_editor_mockup_config( $config_post );
+	wp_set_current_user( $reporter );
+	$assert( 'ready' === $config['status'] && array( 'done', 'done', 'cur' ) === $config['statuses']['ready']['steps'] && 'violet' === ( $config['banner']['tone'] ?? '' ) && str_contains( (string) wp_json_encode( $config['banner'], JSON_UNESCAPED_UNICODE ), 'Giờ đăng đề xuất' ), 'an approved article with a proposed time: stepper at Xuất bản, violet "Giờ đăng đề xuất" banner (' . $config['status'] . ')' );
+	$settings = pgds_editor_mockup_settings( array(), new WP_Block_Editor_Context( array( 'post' => $config_post ) ) );
+	$assert( str_contains( (string) end( $settings['styles'] )['css'], '--pgds-n-900' ) && str_contains( (string) end( $settings['styles'] )['css'], 'editor-post-title' ), 'the canvas styles carry the shell tokens and the Canvas Title rule' );
 	$page = $fetch( $reporter, 'wp-admin/post.php?post=' . $draft . '&action=edit' );
 	$assert( '' !== $page && ! str_contains( $page, 'data-pgds-review ' ) && ! str_contains( $page, 'id="pgds-review-dialog"' ) && ! str_contains( $page, 'pgds-review-approve-form' ), 'PV editor page has no review controls' );
 	$assert( str_contains( $page, 'data-pgds-assignee' ) && str_contains( $page, 'name="pgds_assignee"' ), 'PV editor page of a draft has "Gửi cho"' );

@@ -1,0 +1,63 @@
+/* ==========================================================================
+   Tòa soạn PGDS: canvas of the article block editor (D14). Loaded into the editor iframe
+   through the editor settings (inc/editor-mockup.php), after the shell's :root tokens; the
+   editor scopes every rule to .editor-styles-wrapper (`body` and `:root` become it).
+   Mockup .canvas: max 720px with 40px × 32px padding, so a 656px text column;
+   Canvas Title 700 32px/1.25 −0.015em; Canvas Body 400 17px/1.7 (DESIGN.md Typography).
+   ========================================================================== */
+body.editor-styles-wrapper {
+	padding: var(--pgds-sp-10) var(--pgds-sp-8) 160px;
+	background: var(--pgds-n-0);
+	color: var(--pgds-n-900);
+	font-family: var(--pgds-font);
+	font-size: 17px;
+	line-height: 1.7;
+	font-variant-numeric: tabular-nums;
+}
+.editor-visual-editor__post-title-wrapper,
+.is-root-container {
+	max-width: 656px;
+	margin-left: auto;
+	margin-right: auto;
+}
+.editor-visual-editor__post-title-wrapper { margin-top: 0 !important; padding: 0; }
+.wp-block { max-width: 656px; }
+.wp-block[data-align="wide"] { max-width: 784px; }
+.wp-block[data-align="full"] { max-width: none; }
+.editor-post-title,
+.editor-post-title__input,
+h1.wp-block-post-title {
+	margin: 0 0 var(--pgds-sp-6);
+	font-family: var(--pgds-font);
+	font-size: 32px;
+	font-weight: 700;
+	line-height: 1.25;
+	letter-spacing: -0.015em;
+	color: var(--pgds-n-900);
+	text-wrap: balance;
+}
+.is-root-container > p,
+p.wp-block-paragraph,
+.wp-block-paragraph {
+	margin-top: 0;
+	margin-bottom: var(--pgds-sp-4);
+	font-size: 17px;
+	line-height: 1.7;
+	text-wrap: pretty;
+}
+h2.wp-block-heading { margin: var(--pgds-sp-8) 0 var(--pgds-sp-4); font-size: 23px; line-height: 1.35; font-weight: 700; }
+h3.wp-block-heading { margin: var(--pgds-sp-6) 0 var(--pgds-sp-3); font-size: 19px; line-height: 1.4; font-weight: 700; }
+.wp-block-quote { margin-left: 0; margin-right: 0; padding: var(--pgds-sp-2) var(--pgds-sp-4); border-left: 0; background: var(--pgds-n-50); color: var(--pgds-n-700); font-style: italic; }
+.wp-block-image img { border-radius: var(--pgds-r-md); }
+.wp-block-image figcaption,
+.wp-element-caption { margin-top: var(--pgds-sp-2); font-size: var(--pgds-fs-sm); color: var(--pgds-n-500); }
+.wp-block-separator { border: 0; border-top: 1px solid var(--pgds-n-300); }
+.block-editor-default-block-appender__content,
+.block-editor-block-list__empty-block-inserter { font-size: 17px; }
+[data-rich-text-placeholder]::after { color: var(--pgds-n-500); opacity: 1; }
+@media (max-width: 860px) {
+	body.editor-styles-wrapper { padding: var(--pgds-sp-6) var(--pgds-sp-5) var(--pgds-sp-8); }
+	.editor-post-title,
+	.editor-post-title__input,
+	h1.wp-block-post-title { font-size: 28px; }
+}
