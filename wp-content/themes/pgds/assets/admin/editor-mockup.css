@@ -17,13 +17,20 @@ body.pgds-ed .editor-editor-interface { color: var(--pgds-n-900); }
 /* Core's accent (links, toggles, focus) follows the admin colour scheme; the newsroom uses near-black (DESIGN.md Primary). */
 body.wp-admin.pgds-ed { --wp-admin-theme-color: var(--pgds-n-900); --wp-admin-theme-color--rgb: 24, 24, 27; --wp-admin-theme-color-darker-10: var(--pgds-n-700); --wp-admin-theme-color-darker-10--rgb: 63, 63, 70; --wp-admin-theme-color-darker-20: var(--pgds-n-700); --wp-admin-theme-color-darker-20--rgb: 63, 63, 70; }
 
-/* ---------- Header (mockup .ed-head: 10px × 16px, one line, actions on the right) ---------- */
+/* ---------- Header (mockup .ed-head: 10px × 16px, actions on the right) ----------
+   ≥1280px   one row: back, type tag, stepper with labels, status + save time | document tools | actions.
+   961–1279  one row: the stepper keeps only the current step's label; the save time moves to the status tooltip.
+   600–960   two rows: back, type tag, compact stepper | actions; then the document tools, preview, settings toggle.
+   <600      two rows: icon-only back, compact stepper | primary action, ⋮; then the tools and the secondary actions.
+   The crumb takes the room the tools and actions leave. Its line is clipped at one row: when it is too short, the
+   save time and then the status wrap onto the hidden second line (the status tooltip and the stepper's aria-label
+   still carry them), instead of shrinking with an ellipsis or pushing into the tools. */
 body.pgds-ed .interface-interface-skeleton__header { border-bottom: 1px solid var(--pgds-n-200); background: var(--pgds-n-0); }
 body.pgds-ed .editor-header {
 	display: flex;
 	flex-wrap: nowrap;
 	align-items: center;
-	gap: var(--pgds-sp-3);
+	gap: 0 var(--pgds-sp-3);
 	height: auto;
 	min-height: 56px;
 	padding: 10px var(--pgds-sp-4);
@@ -33,11 +40,10 @@ body.pgds-ed .editor-header {
 }
 body.pgds-ed .editor-header__back-button,
 body.pgds-ed .editor-header__center { display: none; }
-body.pgds-ed .pgds-ed-head { order: 0; display: flex; align-items: center; gap: var(--pgds-sp-3); min-width: 0; flex: 0 1 auto; }
-/* The native document tools (inserter, undo, redo, list view) stay; when the line is full the save time shortens first. */
-body.pgds-ed .pgds-ed-head .pgds-ed-crumb { min-width: 0; }
-body.pgds-ed .pgds-ed-head .pgds-ed-saved { min-width: 0; flex: 0 1 auto; }
-body.pgds-ed .editor-header__toolbar { order: 2; margin-left: auto; flex: 0 0 auto; display: flex; align-items: center; }
+body.pgds-ed .pgds-ed-head { order: 0; display: flex; align-items: center; gap: var(--pgds-sp-3); flex: 1 1 0; min-width: 0; }
+body.pgds-ed .pgds-ed-head .pgds-ed-crumb { flex: 1 1 0; min-width: 0; flex-wrap: wrap; align-content: flex-start; row-gap: 8px; height: 28px; padding: 4px 0; box-sizing: border-box; overflow: hidden; }
+body.pgds-ed .pgds-ed-head .pgds-ed-crumb > * { flex: none; }
+body.pgds-ed .editor-header__toolbar { order: 2; flex: 0 0 auto; display: flex; align-items: center; }
 body.pgds-ed .editor-header__settings { order: 3; display: flex; align-items: center; gap: var(--pgds-sp-2); flex: 0 0 auto; padding: 0; }
 body.pgds-ed .editor-header__settings > .editor-preview-dropdown { order: 1; }
 body.pgds-ed .editor-header__settings > .interface-pinned-items { order: 2; }
@@ -60,7 +66,7 @@ body.pgds-ed .pgds-ed-back .pgds-i { margin-right: -2px; }
 body.pgds-ed .pgds-ed-crumb { display: flex; align-items: center; gap: var(--pgds-sp-3); min-width: 0; }
 body.pgds-ed .pgds-ed-tag { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: var(--pgds-r-sm); border: 1px solid var(--pgds-n-300); box-sizing: border-box; color: var(--pgds-n-700); font-size: var(--pgds-fs-xs); font-weight: 600; white-space: nowrap; }
 body.pgds-ed .pgds-ed-status { font-weight: 700; color: var(--pgds-n-900); white-space: nowrap; }
-body.pgds-ed .pgds-ed-saved { font-size: var(--pgds-fs-sm); color: var(--pgds-n-500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+body.pgds-ed .pgds-ed-saved { font-size: var(--pgds-fs-sm); color: var(--pgds-n-500); white-space: nowrap; }
 
 /* Stepper (DESIGN.md Workflow Progress, editor form) */
 .pgds-stepper { display: flex; align-items: center; margin: 0; padding: 0; list-style: none; font-size: var(--pgds-fs-sm); }
@@ -219,15 +225,69 @@ body.wp-core-ui .pgds-ed-slot input:where([type="checkbox"], [type="radio"]):is(
 body.wp-core-ui .pgds-ed-slot input:where([type="checkbox"], [type="radio"])::before { content: none; }
 
 /* ---------- Narrow screens ---------- */
-@media (max-width: 860px) {
-	body.pgds-ed .editor-header { flex-wrap: wrap; padding: 8px var(--pgds-sp-3); row-gap: var(--pgds-sp-2); }
-	body.pgds-ed .pgds-ed-head { flex: 1 0 100%; flex-wrap: wrap; order: 0; }
-	body.pgds-ed .pgds-ed-crumb { flex-wrap: wrap; row-gap: 6px; }
-	body.pgds-ed .pgds-stepper { flex-wrap: wrap; row-gap: 6px; flex-basis: 100%; }
+/* Compact stepper: the three dots, only the current step labelled (the others stay for screen readers). */
+@media (max-width: 1279px) {
 	body.pgds-ed .pgds-stepper li + li::before { width: 14px; margin: 0 6px; }
+	body.pgds-ed .pgds-stepper li:not(.is-focus) .pgds-stepper__label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+	body.pgds-ed .pgds-stepper li:not(.is-focus) { gap: 0; }
 	body.pgds-ed .pgds-ed-saved { display: none; }
-	body.pgds-ed .editor-header__toolbar { margin-left: 0; }
-	body.pgds-ed .editor-header__settings { margin-left: 0; flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-end; row-gap: var(--pgds-sp-2); }
+}
+
+/* One row with the reviewer buttons ("Trả bài…", "Duyệt bài") is short of room: the type tag goes (the sidebar's
+   first tab still names the type), and below 1100px the back link keeps only its icon and the stepper tightens. */
+@media (min-width: 961px) and (max-width: 1279px) {
+	body.pgds-ed .editor-header:has(.pgds-ed-actions .pgds-btn) .pgds-ed-tag { display: none; }
+}
+@media (min-width: 961px) and (max-width: 1099px) {
+	body.wp-admin.pgds-shell.pgds-ed .editor-header:has(.pgds-ed-actions .pgds-btn) .pgds-ed-back { width: 32px; padding: 0; justify-content: center; }
+	body.pgds-ed .editor-header:has(.pgds-ed-actions .pgds-btn) .pgds-ed-back .pgds-i { margin: 0; }
+	body.pgds-ed .editor-header:has(.pgds-ed-actions .pgds-btn) .pgds-ed-back__text { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+	body.pgds-ed .editor-header:has(.pgds-ed-actions .pgds-btn) .pgds-stepper li + li::before { width: 10px; margin: 0 4px; }
+}
+
+/* Two rows: row 1 crumb + actions, row 2 the document tools, preview and the settings toggle (left). */
+@media (max-width: 960px) {
+	body.pgds-ed .editor-header { flex-wrap: wrap; gap: 0 var(--pgds-sp-2); padding: 8px var(--pgds-sp-3); }
+	body.pgds-ed .pgds-ed-head { gap: var(--pgds-sp-2); }
+	body.pgds-ed .pgds-ed-head .pgds-ed-crumb { gap: 8px; }
+	body.pgds-ed .pgds-ed-status { display: none; }
+	body.pgds-ed .editor-header__settings,
+	body.pgds-ed .editor-header__settings > .pgds-ed-actions { display: contents; }
+	body.pgds-ed .editor-header__settings > * { order: 3; }
+	body.pgds-ed .editor-header__settings > :is(.editor-post-save-draft, .editor-post-saved-state) { order: 1; }
+	body.pgds-ed .editor-header__settings > .editor-post-publish-button__button,
+	body.pgds-ed .editor-header__settings > .editor-post-publish-panel__toggle { order: 4; }
+	body.pgds-ed .editor-header__settings > .components-dropdown-menu:not(.editor-preview-dropdown) { order: 5; }
+	body.pgds-ed .editor-header__settings:has(.pgds-ed-actions .pgds-btn-primary) > :is(.editor-post-publish-button__button, .editor-post-publish-panel__toggle) { order: 2; }
+	body.pgds-ed .pgds-ed-actions > .pgds-btn-danger { order: 3; }
+	body.pgds-ed .pgds-ed-actions > .pgds-btn-primary { order: 4; }
+	body.pgds-ed .editor-header::after { content: ""; order: 6; flex: 0 0 100%; height: 0; }
+	body.pgds-ed .editor-header__toolbar { order: 7; margin-top: 8px; }
+	body.pgds-ed .editor-header__settings > :is(.editor-preview-dropdown, .editor-header__post-preview-button) { order: 8; margin-top: 8px; }
+	body.pgds-ed .editor-header__settings > .interface-pinned-items { order: 9; margin-top: 8px; margin-right: auto; }
 	body.pgds-ed .pgds-ed-banner { padding: 0 var(--pgds-sp-5); }
 	body.pgds-ed .pgds-banner { margin-top: var(--pgds-sp-6); }
+}
+
+/* Short of room on row 1: the back link keeps only its icon (named "Bài viết"). */
+@media (max-width: 719px) {
+	body.wp-admin.pgds-shell.pgds-ed .pgds-ed-back { width: 32px; padding: 0; justify-content: center; }
+	body.pgds-ed .pgds-ed-back .pgds-i { margin: 0; }
+	body.pgds-ed .pgds-ed-back__text { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+	/* A reviewer's row 1 keeps "Duyệt bài" and ⋮; the plain save and "Trả bài…" move to the right of row 2. */
+	body.pgds-ed .editor-header__settings:has(.pgds-ed-actions .pgds-btn-primary) > :is(.editor-post-publish-button__button, .editor-post-publish-panel__toggle),
+	body.pgds-ed .pgds-ed-actions > .pgds-btn-danger { order: 10; margin-top: 8px; }
+}
+
+/* Phones: no type tag; the secondary "Lưu nháp" moves to the right of row 2. */
+@media (max-width: 599px) {
+	body.pgds-ed .pgds-ed-tag { display: none; }
+	body.pgds-ed .editor-header { padding: 8px 10px; }
+	body.pgds-ed .pgds-stepper li + li::before { width: 6px; margin: 0 3px; }
+	body.pgds-ed .editor-header__settings > :is(.editor-post-save-draft, .editor-post-saved-state) { order: 10; margin-top: 8px; }
+	body.pgds-ed .pgds-ed-actions > .pgds-btn-primary .pgds-i { display: none; }
+	/* Core's phone preview link ("Xem thử") as a 36px icon button; its text stays as the accessible name. */
+	body.pgds-ed .editor-header__settings > .editor-header__post-preview-button.components-button { width: 36px; min-width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: var(--pgds-r-md); font-size: 0; color: var(--pgds-n-500); }
+	body.pgds-ed .editor-header__settings > .editor-header__post-preview-button.components-button::before { content: ""; width: 20px; height: 20px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center / 20px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center / 20px no-repeat; }
+	body.pgds-ed .editor-header__settings > .editor-header__post-preview-button.components-button:hover { background: var(--pgds-n-100); color: var(--pgds-n-900); }
 }
