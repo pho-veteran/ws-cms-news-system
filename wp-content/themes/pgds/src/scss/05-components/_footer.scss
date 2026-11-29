@@ -28,10 +28,6 @@
     @include mq(lg) {
       gap: clamp(24px, 4vw, 48px);
       padding-block: $sp-8;
-
-      &--with-social {
-        grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
-      }
     }
   }
 
@@ -100,24 +96,29 @@
     }
   }
 
-  &__follow {
-    @include mq(lg) {
-      justify-self: end;
-    }
-  }
-
+  // A row of round monochrome icons under the contact list (vietnamnet.vn layout).
   &__social {
     display: flex;
     flex-wrap: wrap;
-    gap: $sp-2;
+    gap: 12px;
+    margin-top: $sp-4;
 
     a {
       display: grid;
       place-items: center;
-      width: 44px;
-      height: 44px;
+      width: 34px;
+      height: 34px;
       border: 1px solid var(--pgds-gilt-pale);
       border-radius: 50%;
+      color: var(--pgds-gilt-pale);
+      transition: background-color .15s ease, color .15s ease;
+
+      &:hover,
+      &:focus-visible {
+        background: var(--pgds-gilt-pale);
+        color: var(--color-bg-inverse);
+        text-decoration: none;
+      }
     }
   }
 

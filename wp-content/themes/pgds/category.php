@@ -12,11 +12,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 get_header();
 
 $term       = get_queried_object();
-$is_paged   = is_paged();
 $children   = array();
 $parent     = null;
-$hero_posts = array();
-$list_posts = array();
 
 if ( $term instanceof WP_Term ) {
 	$parent = $term->parent ? get_term( $term->parent, 'category' ) : $term;
@@ -52,15 +49,10 @@ if ( $term instanceof WP_Term ) {
 	}
 }
 
-if ( have_posts() ) {
-	$archive_posts = $wp_query->posts;
-	if ( $is_paged ) {
-		$list_posts = $archive_posts;
-	} else {
-		$hero_posts = array_slice( $archive_posts, 0, 5 );
-		$list_posts = array_slice( $archive_posts, 5 );
-	}
-}
+// The hero is the category's five newest posts on every page; the main query is offset
+// past them (pgds_category_archive_offset()), so the list continues without repeats.
+$hero_posts = pgds_category_hero_posts( $term );
+$list_posts = have_posts() ? $wp_query->posts : array();
 
 ?>
 <main id="pgds-main" class="pgds-wrap pgds-category" role="main">
@@ -146,17 +138,19 @@ if ( have_posts() ) {
 
 			<?php
 			/*
-			 * Pagination sits OUTSIDE the list branch. The hero consumes up to five posts, so a
-			 * site whose posts_per_page is five or lower leaves $list_posts empty on page 1 while
-			 * the category still spans several pages — nesting the call inside the list branch
-			 * would strand readers on page 1 with no way forward.
+			 * Pagination sits OUTSIDE the list branch so readers can always move between pages.
+			 * Up to seven pages are all listed; longer archives keep two numbers either side.
 			 */
+			$page_count = (int) $wp_query->max_num_pages;
 			the_posts_pagination(
 				array(
-					'mid_size'  => 1,
-					'prev_text' => '<span class="u-sr-only">' . esc_html__( 'Trang trước', 'pgds' ) . '</span>' . pgds_get_icon( 'chevron', array( 'class' => 'pgds-icon--flip', 'size' => 14 ) ),
-					'next_text' => '<span class="u-sr-only">' . esc_html__( 'Trang sau', 'pgds' ) . '</span>' . pgds_get_icon( 'chevron', array( 'size' => 14 ) ),
-					'class'     => 'pgds-pagination',
+					'show_all'           => $page_count <= 7,
+					'mid_size'           => 2,
+					'prev_text'          => '<span class="u-sr-only">' . esc_html__( 'Trang trước', 'pgds' ) . '</span>' . pgds_get_icon( 'chevron', array( 'class' => 'pgds-icon--flip', 'size' => 14 ) ),
+					'next_text'          => '<span class="u-sr-only">' . esc_html__( 'Trang sau', 'pgds' ) . '</span>' . pgds_get_icon( 'chevron', array( 'size' => 14 ) ),
+					'screen_reader_text' => __( 'Phân trang', 'pgds' ),
+					'aria_label'         => __( 'Phân trang', 'pgds' ),
+					'class'              => 'pgds-pagination',
 				)
 			);
 			?>

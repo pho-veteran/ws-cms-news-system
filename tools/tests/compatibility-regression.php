@@ -98,10 +98,15 @@ try {
 			wp_set_post_categories( $english_id, array( $canonical['vietnam-buddhism'], $canonical['tin-phat-su'] ) );
 			delete_post_meta( $legacy_id, '_pgds_primary_cat' );
 
-			$archive = static function ( $slug ) use ( $article_id, $english_id, $legacy_id, $video_id ) {
+			$archive = static function ( $slug, $with_hero_offset = false ) use ( $article_id, $english_id, $legacy_id, $video_id ) {
 				global $wp_the_query;
 				$previous_query = $wp_the_query;
 				$wp_the_query   = new WP_Query();
+				// These checks cover the primary-category filter; the hero offset is checked separately.
+				if ( ! $with_hero_offset ) {
+					remove_action( 'pre_get_posts', 'pgds_category_archive_offset' );
+					remove_filter( 'found_posts', 'pgds_category_archive_found_posts', 10 );
+				}
 				try {
 					$wp_the_query->query( array(
 						'category_name' => $slug,
@@ -113,11 +118,18 @@ try {
 					) );
 					return $wp_the_query;
 				} finally {
+					add_action( 'pre_get_posts', 'pgds_category_archive_offset' );
+					add_filter( 'found_posts', 'pgds_category_archive_found_posts', 10, 2 );
 					$wp_the_query = $previous_query;
 				}
 			};
 			$news_archive = $archive( 'tin-phat-su' );
 			$assert( array( $article_id, $legacy_id ) === $news_archive->posts && 2 === (int) $news_archive->found_posts, 'Tin Phat su excludes off-branch primary articles before counting pages and keeps legacy articles' );
+			$offset_archive = $archive( 'tin-phat-su', true );
+			$assert(
+				PGDS_CATEGORY_HERO_COUNT === (int) $offset_archive->get( 'offset' ) && array() === $offset_archive->posts && 0 === (int) $offset_archive->found_posts,
+				'the category list starts after the hero posts and leaves them out of the page count'
+			);
 			$assert( array( $english_id ) === $archive( 'vietnam-buddhism' )->posts, 'Vietnam Buddhism keeps the article in its primary category' );
 			$assert( array( $video_id ) === $archive( 'media' )->posts, 'parent archives include primary categories in their child branches' );
 			$assert( has_category( $canonical['tin-phat-su'], $english_id ), 'the archive filter preserves saved secondary category assignments' );
