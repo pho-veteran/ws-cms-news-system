@@ -692,6 +692,14 @@ function pgds_admin_editor_hints( $hook ) {
 	$post_id = isset( $_GET['post'] ) ? absint( $_GET['post'] ) : 0;
 	$surface = pgds_current_editorial_surface( $post_id );
 	$label   = 'vietnam-buddhism' === $surface ? 'Editorial details' : __( 'Nội dung và hiển thị PGDS', 'pgds' );
+	// QTV opening an approved article: the editor's date takes the proposed time, so the native button reads "Lên lịch" (plan section 4, risk 5). Nothing is written to post_date here.
+	$proposed = '';
+	if ( $post_id && 'qtv' === pgds_user_workflow_role() && 'ready' === pgds_article_status_of( $post_id ) ) {
+		$stored = pgds_normalize_proposed_date( get_post_meta( $post_id, '_pgds_proposed_date', true ) );
+		if ( $stored && ( new DateTimeImmutable( $stored, wp_timezone() ) )->getTimestamp() > time() ) {
+			$proposed = str_replace( ' ', 'T', $stored );
+		}
+	}
 	?>
 	<style>
 		/* Give the drawer handle the weight of a real section heading: by default it
@@ -810,6 +818,7 @@ function pgds_admin_editor_hints( $hook ) {
 		var featureRankDisabledText = <?php echo wp_json_encode( 'vietnam-buddhism' === $surface ? 'Choose a position from 1 to 4 only when Featured is enabled.' : 'Chỉ cần chọn vị trí từ 1 đến 4 khi bật Tin nổi bật.' ); ?>;
 		var popularRankEnabledText = <?php echo wp_json_encode( 'vietnam-buddhism' === $surface ? 'Choose a position from 1 to 4 for a Most read article.' : 'Chọn vị trí từ 1 đến 4 cho bài Đọc nhiều.' ); ?>;
 		var popularRankDisabledText = <?php echo wp_json_encode( 'vietnam-buddhism' === $surface ? 'Choose a position from 1 to 4 only when Most read is enabled.' : 'Chỉ cần chọn vị trí từ 1 đến 4 khi bật Đọc nhiều.' ); ?>;
+		var proposedDate = <?php echo wp_json_encode( $proposed ); ?>;
 		var tries = 0;
 		var bridgeTries = 0;
 
@@ -1273,8 +1282,26 @@ function pgds_admin_editor_hints( $hook ) {
 			return null;
 		}
 
+		// Fill the proposed publication time into the editor's date once the post is loaded.
+		function fillProposedDate() {
+			if ( ! proposedDate || ! window.wp || ! window.wp.data ) {
+				return;
+			}
+			var editor = window.wp.data.select( 'core/editor' );
+			if ( ! editor || ! editor.getCurrentPostId || ! editor.getCurrentPostId() ) {
+				return;
+			}
+			if ( String( editor.getEditedPostAttribute( 'date' ) || '' ).slice( 0, 19 ) !== proposedDate ) {
+				window.wp.data.dispatch( 'core/editor' ).editPost( { date: proposedDate } );
+				// The review script reverts this unsaved edit before "Trả bài…" / "Gỡ bài…", so it never reaches post_date.
+				window.pgdsProposedDatePrefill = proposedDate;
+			}
+			proposedDate = '';
+		}
+
 		function run() {
 			installFeedbackBridge();
+			fillProposedDate();
 			preserveEditorContextLinks();
 			setCategoryPanelVisibility( currentSurface );
 			installEditorContextObserver();
