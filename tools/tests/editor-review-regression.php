@@ -390,6 +390,9 @@ try {
 	$options = preg_match_all( '/<option value="(\d+)"/', $html, $option_match ) ? array_map( 'intval', $option_match[1] ) : array();
 	$assert( array_merge( array( 0 ), $candidates ) === $options, 'the meta-box select lists Ban biên tập then exactly pgds_assignable_reviewers()' );
 	$assert( 0 === $save_assignee( $draft, $editor_admin ), 'an editor who is also an administrator saves as 0 (Ban biên tập)' );
+	$new_article = get_default_post_to_edit( 'post', true );
+	$posts[]     = $new_article->ID;
+	$assert( 'auto-draft' === $new_article->post_status && str_contains( $controls( $new_article->ID ), 'name="pgds_assignee"' ), 'PV on a new article (auto-draft): "Gửi cho" select' );
 
 	// Gutenberg saves the meta boxes after the post: PV picks the editor and submits in one go.
 	$addressed = $create_article( $reporter, 'article', 'draft' );

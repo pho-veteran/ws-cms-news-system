@@ -12,7 +12,7 @@
  *   the admin footer, outside Gutenberg's meta-box form, to the Phase 1 handlers
  *   (`admin-post.php?action=pgds_approve|pgds_return|pgds_unpublish`), which check the nonce
  *   and the capability; Trả bài and Gỡ bài ask for a required reason first;
- * - gives the reporter "Gửi cho" (`_pgds_assignee`) on draft and returned articles.
+ * - gives the reporter "Gửi cho" (`_pgds_assignee`) on new, draft and returned articles.
  *
  * @package pgds
  */
@@ -302,7 +302,7 @@ function pgds_review_approved_text( $post_id ) {
  */
 
 /**
- * Whether the current user gets "Gửi cho" on an article: PV, on draft and returned ones.
+ * Whether the current user gets "Gửi cho" on an article: PV, on new, draft and returned ones.
  *
  * @param WP_Post $post Post.
  * @return bool
@@ -311,13 +311,13 @@ function pgds_review_shows_assignee( WP_Post $post ) {
 	return 'post' === $post->post_type
 		&& 'pv' === pgds_user_workflow_role()
 		&& current_user_can( 'edit_post', $post->ID )
-		&& in_array( pgds_article_status_of( $post ), array( 'draft', 'returned' ), true );
+		&& ( 'auto-draft' === $post->post_status || in_array( pgds_article_status_of( $post ), array( 'draft', 'returned' ), true ) );
 }
 
 /**
  * Whether the reporter's meta-box save may write "Gửi cho" on an article.
  *
- * The select is shown on draft and returned articles only. Gutenberg saves the meta boxes
+ * The select is shown on new, draft and returned articles. Gutenberg saves the meta boxes
  * after the post itself, so when the reporter picks an editor and presses "Gửi để duyệt" the
  * save arrives with the article already pending: that status is accepted too. Approved,
  * scheduled and published articles are not.
