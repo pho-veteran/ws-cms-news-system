@@ -13,29 +13,105 @@
 	const data = () => ( window.wp && window.wp.data ? window.wp.data : null );
 	const dialog = () => document.getElementById( 'pgds-review-dialog' );
 
-	/* Save unsaved edits first, so leaving the editor loses nothing. */
-	const saveIfDirty = async () => {
-		const wpData = data();
-		if ( ! wpData ) {
+	/*
+	 * PGDS meta-box fields that are not bridged into the editor store (display author, source,
+	 * ranks…) do not make the post dirty: remember that one changed, so the pre-save runs
+	 * (savePost() also posts the meta boxes). The review section itself is excluded.
+	 */
+	let metaBoxChanged = false;
+	const trackMetaBox = ( event ) => {
+		const target = event.target instanceof window.Element ? event.target : null;
+		if ( target && target.closest( '#pgds_article_meta' ) && ! target.closest( '[data-pgds-review]' ) ) {
+			metaBoxChanged = true;
+		}
+	};
+	document.addEventListener( 'input', trackMetaBox, true );
+	document.addEventListener( 'change', trackMetaBox, true );
+
+	/*
+	 * A returned draft gets no publication date: drop the date edit (QTV's editor pre-fills
+	 * the proposed time, window.pgdsProposedDatePrefill) so the pre-save cannot write it to
+	 * post_date. Core-data removes an edit equal to the stored value.
+	 */
+	const revertDateEdit = ( wpData ) => {
+		const editor = wpData.select( 'core/editor' );
+		if ( ! editor || ! editor.getCurrentPostAttribute ) {
 			return;
+		}
+		if ( window.pgdsProposedDatePrefill || editor.getEditedPostAttribute( 'date' ) !== editor.getCurrentPostAttribute( 'date' ) ) {
+			wpData.dispatch( 'core/editor' ).editPost( { date: editor.getCurrentPostAttribute( 'date' ) } );
+		}
+		window.pgdsProposedDatePrefill = '';
+	};
+
+	/* Take-down: unsaved edits must not go live just before the article comes down. Drop them, so leaving the editor does not prompt either. */
+	const discardEdits = ( wpData ) => {
+		const core = wpData.select( 'core' );
+		const coreDispatch = wpData.dispatch( 'core' );
+		if ( core && core.__experimentalGetDirtyEntityRecords && coreDispatch && coreDispatch.clearEntityRecordEdits ) {
+			core.__experimentalGetDirtyEntityRecords().forEach( ( record ) => {
+				coreDispatch.clearEntityRecordEdits( record.kind, record.name, record.key );
+			} );
 		}
 		const editor = wpData.select( 'core/editor' );
 		if ( editor && editor.isEditedPostDirty && editor.isEditedPostDirty() ) {
-			await wpData.dispatch( 'core/editor' ).savePost();
+			// Fallback when the edits could not be cleared: silence the editor's "leave site?" prompt for this navigation only.
+			window.addEventListener( 'beforeunload', ( event ) => event.stopImmediatePropagation(), { capture: true, once: true } );
 		}
+		metaBoxChanged = false;
 	};
 
-	const send = async ( form, button ) => {
+	/*
+	 * Save unsaved edits first, so leaving the editor loses nothing. Resolves false when the
+	 * save failed or left edits unsaved: savePost() reports errors as notices and resolves anyway.
+	 */
+	const saveFirst = async ( wpData ) => {
+		const editor = wpData.select( 'core/editor' );
+		if ( ! editor || ! editor.isEditedPostDirty ) {
+			return true;
+		}
+		if ( ! editor.isEditedPostDirty() && ! metaBoxChanged ) {
+			return true;
+		}
+		try {
+			await wpData.dispatch( 'core/editor' ).savePost();
+		} catch {
+			return false;
+		}
+		if ( ( editor.didPostSaveRequestFail && editor.didPostSaveRequestFail() ) || editor.isEditedPostDirty() ) {
+			return false;
+		}
+		metaBoxChanged = false;
+		return true;
+	};
+
+	const send = async ( form, button, action ) => {
 		if ( button ) {
 			button.disabled = true;
 		}
-		try {
-			await saveIfDirty();
-		} catch {
-			if ( button ) {
-				button.disabled = false;
+		const wpData = data();
+		if ( wpData ) {
+			if ( 'unpublish' === action ) {
+				discardEdits( wpData );
+			} else {
+				if ( 'return' === action ) {
+					revertDateEdit( wpData );
+				}
+				if ( ! ( await saveFirst( wpData ) ) ) {
+					if ( button ) {
+						button.disabled = false;
+					}
+					const box = dialog();
+					if ( box && box.open ) {
+						box.close();
+					}
+					const notices = wpData.dispatch( 'core/notices' );
+					if ( notices ) {
+						notices.createNotice( 'error', config.messages.save_failed || 'Chưa lưu được bài nên thao tác chưa được thực hiện.', { id: 'pgds-review-save-failed', isDismissible: true } );
+					}
+					return;
+				}
 			}
-			return;
 		}
 		window.HTMLFormElement.prototype.submit.call( form );
 	};
@@ -109,7 +185,7 @@
 		const mode = section.querySelector( 'input[name="pgds_review_when"]:checked' );
 		const date = section.querySelector( '#pgds-review-proposed' );
 		form.elements.pgds_proposed_date.value = mode && 'at' === mode.value && date ? date.value : '';
-		send( form, button );
+		send( form, button, 'approve' );
 	} );
 
 	document.addEventListener( 'keydown', ( event ) => {
@@ -147,7 +223,7 @@
 			syncConfirm( dialog() );
 			return;
 		}
-		send( form, form.querySelector( '[data-pgds-review-confirm]' ) );
+		send( form, form.querySelector( '[data-pgds-review-confirm]' ), form.dataset.pgdsReviewForm );
 	} );
 
 	/* Result of the last review action, as an editor notice; the query args go once shown. */

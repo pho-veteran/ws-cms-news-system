@@ -28,8 +28,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Blocks an article type may insert.
  *
- * Every type gets the text, image and embed blocks; E-magazine adds the layout blocks its
- * patterns are built from. `core/freeform` keeps imported Classic content editable.
+ * Every type gets the text, media, file, button, code and embed blocks, footnotes and synced
+ * patterns (`core/block`); E-magazine adds the layout blocks its patterns are built from.
+ * `core/freeform` keeps imported Classic content editable. Custom HTML (`core/html`) stays out.
  *
  * @param string $surface article|emagazine|video|vietnam-buddhism.
  * @return string[]
@@ -43,9 +44,19 @@ function pgds_allowed_blocks_for_surface( $surface ) {
 		'core/quote',
 		'core/image',
 		'core/gallery',
+		'core/video',
+		'core/audio',
+		'core/file',
 		'core/embed',
 		'core/table',
 		'core/separator',
+		'core/buttons',
+		'core/button',
+		'core/details',
+		'core/footnotes',
+		'core/preformatted',
+		'core/code',
+		'core/block',
 		'core/freeform',
 	);
 	if ( 'emagazine' === $surface ) {
@@ -301,8 +312,11 @@ function pgds_review_assignee_candidates() {
 /**
  * Validate an assignee: an editor's user ID, or 0 for "Ban biên tập".
  *
- * Phase 3 registers `_pgds_assignee` with its own sanitizer; this check is used on the
- * meta-box save path so both rules agree whichever branch lands first.
+ * Used on the meta-box save path only, which accepts writes from PV. Phase 3 (#78) registers
+ * `_pgds_assignee` over REST with a different candidate set and write rule; when its
+ * `pgds_sanitize_assignee()` exists it is applied on top of this check, so the two agree
+ * on the stored value only. The candidate list and the write rule are unified in the
+ * Phase 3 merge.
  *
  * @param mixed $value Raw value.
  * @return int
@@ -421,7 +435,14 @@ function pgds_render_review_controls( WP_Post $post ) {
 	}
 	// Only BTV approving a pending article edits the proposal; everyone else reads it, and QTV moves the time in the native Publish control (D11).
 	$editable = $actions['approve'];
-	$value    = $proposed ? str_replace( ' ', 'T', substr( $proposed, 0, 16 ) ) : wp_date( 'Y-m-d\TH:i', time() + DAY_IN_SECONDS );
+	// A scheduled article has no proposal any more (it became the post date): show that date as "Hẹn giờ".
+	$scheduled = 'future' === $status;
+	$at        = $scheduled || '' !== $proposed;
+	if ( $scheduled ) {
+		$value = str_replace( ' ', 'T', substr( (string) $post->post_date, 0, 16 ) );
+	} else {
+		$value = $proposed ? str_replace( ' ', 'T', substr( $proposed, 0, 16 ) ) : wp_date( 'Y-m-d\TH:i', time() + DAY_IN_SECONDS );
+	}
 	$readonly = $editable ? '' : ' readonly';
 	?>
 	<section class="pgds-review" data-pgds-review data-post="<?php echo (int) $post->ID; ?>" aria-labelledby="pgds-review-title">
@@ -432,14 +453,18 @@ function pgds_render_review_controls( WP_Post $post ) {
 		</div>
 		<?php if ( $show ) : ?>
 			<div class="pgds-review__when" role="radiogroup" aria-label="Thời gian xuất bản"<?php echo $editable ? '' : ' aria-readonly="true" data-pgds-readonly'; ?>>
-				<label><input type="radio" name="pgds_review_when" value="now"<?php checked( '' === $proposed ); ?>> Ngay khi QTV xuất bản</label>
-				<label><input type="radio" name="pgds_review_when" value="at"<?php checked( '' !== $proposed ); ?>> Hẹn giờ</label>
+				<label><input type="radio" name="pgds_review_when" value="now"<?php checked( ! $at ); ?>> Ngay khi QTV xuất bản</label>
+				<label><input type="radio" name="pgds_review_when" value="at"<?php checked( $at ); ?>> Hẹn giờ</label>
 			</div>
-			<div class="pgds-review__field" data-pgds-review-at<?php echo '' === $proposed ? ' hidden' : ''; ?>>
-				<label class="pgds-review__label" for="pgds-review-proposed">Giờ đăng đề xuất</label>
+			<div class="pgds-review__field" data-pgds-review-at<?php echo $at ? '' : ' hidden'; ?>>
+				<label class="pgds-review__label" for="pgds-review-proposed"><?php echo $scheduled ? 'Giờ đăng đã hẹn' : 'Giờ đăng đề xuất'; ?></label>
 				<input class="pgds-review__input" id="pgds-review-proposed" type="datetime-local" value="<?php echo esc_attr( $value ); ?>"<?php echo $readonly; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static attribute. ?>>
 			</div>
-			<p class="pgds-review__help">BTV đề xuất giờ đăng khi duyệt. Bài chỉ lên lịch khi QTV bấm “Lên lịch”; ngày đề xuất được điền sẵn vào ngày đăng của bài.</p>
+			<?php if ( $scheduled ) : ?>
+				<p class="pgds-review__help">Bài đã lên lịch. QTV đổi giờ đăng ở mục Xuất bản của trình soạn thảo.</p>
+			<?php else : ?>
+				<p class="pgds-review__help">BTV đề xuất giờ đăng khi duyệt. Bài chỉ lên lịch khi QTV bấm “Lên lịch”; ngày đề xuất được điền sẵn vào ngày đăng của bài.</p>
+			<?php endif; ?>
 		<?php endif; ?>
 		<?php if ( in_array( true, $actions, true ) ) : ?>
 			<div class="pgds-review__actions">
@@ -558,6 +583,7 @@ function pgds_enqueue_editor_review( $hook ) {
 	foreach ( array( 'approve', 'return', 'unpublish', 'pgds_workflow_reason_required', 'pgds_workflow_invalid_state', 'pgds_workflow_invalid_date', 'pgds_workflow_past_date', 'pgds_pending_incomplete', 'pgds_video_requires_youtube', 'pgds_article_category_required' ) as $key ) {
 		$messages[ $key ] = pgds_workflow_result_message( $key );
 	}
+	$messages['save_failed'] = 'Chưa lưu được bài nên thao tác chưa được thực hiện. Xem thông báo lỗi rồi thử lại.';
 	wp_add_inline_script(
 		'pgds-editor-review',
 		'window.pgdsEditorReview = ' . wp_json_encode(

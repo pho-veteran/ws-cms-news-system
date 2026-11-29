@@ -1293,6 +1293,8 @@ function pgds_admin_editor_hints( $hook ) {
 			}
 			if ( String( editor.getEditedPostAttribute( 'date' ) || '' ).slice( 0, 19 ) !== proposedDate ) {
 				window.wp.data.dispatch( 'core/editor' ).editPost( { date: proposedDate } );
+				// The review script reverts this unsaved edit before "Trả bài…" / "Gỡ bài…", so it never reaches post_date.
+				window.pgdsProposedDatePrefill = proposedDate;
 			}
 			proposedDate = '';
 		}

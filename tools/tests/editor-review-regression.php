@@ -9,7 +9,9 @@
  * description; the review controls of the PGDS meta box per role and status, the footer
  * workflow forms and reason dialogs, the reporter's "Gửi cho"; the editor page over HTTP
  * (review section, reason dialog before the script, trimmed panels, the proposed time handed
- * to QTV's editor without touching post_date). All fixtures are removed on exit.
+ * to QTV's editor without touching post_date); QTV scheduling over REST (the proposal is
+ * cleared, the review section reads "Hẹn giờ"), a returned draft floating again after a
+ * QTV-style save wrote a date, and a take-down keeping its date. All fixtures are removed on exit.
  */
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -166,6 +168,13 @@ try {
 	$emag_blocks    = pgds_allowed_blocks_for_surface( 'emagazine' );
 	$assert( in_array( 'core/paragraph', $article_blocks, true ) && in_array( 'core/image', $article_blocks, true ) && in_array( 'core/embed', $article_blocks, true ) && in_array( 'core/freeform', $article_blocks, true ), 'articles keep text, image, embed and Classic blocks' );
 	$assert( ! in_array( 'core/html', $article_blocks, true ) && ! in_array( 'core/group', $article_blocks, true ), 'articles cannot insert Custom HTML or layout groups' );
+	$restored = array( 'core/video', 'core/audio', 'core/file', 'core/buttons', 'core/button', 'core/details', 'core/footnotes', 'core/block', 'core/preformatted', 'core/code' );
+	foreach ( array( 'article', 'emagazine', 'video', 'vietnam-buddhism' ) as $surface_name ) {
+		$surface_blocks = pgds_allowed_blocks_for_surface( $surface_name );
+		$missing        = array_diff( $restored, $surface_blocks );
+		$assert( ! $missing, sprintf( '%s can insert video, audio, file, buttons, details, footnotes, synced patterns, preformatted and code (missing: %s)', $surface_name, implode( ', ', $missing ) ) );
+		$assert( ! in_array( 'core/html', $surface_blocks, true ), "$surface_name cannot insert Custom HTML" );
+	}
 	$registry = WP_Block_Patterns_Registry::get_instance();
 	$patterns = array_filter( $registry->get_all_registered(), static fn( $pattern ) => 0 === strpos( (string) $pattern['name'], 'pgds/emagazine-' ) );
 	$assert( 5 === count( $patterns ), sprintf( 'the five E-magazine patterns are registered (got %d)', count( $patterns ) ) );
@@ -281,6 +290,56 @@ try {
 	wp_set_current_user( $editor );
 	$assert( '' === trim( $controls( $draft ) ) && '' === trim( $forms( $draft ) ), 'BTV gets no review section and no forms on Đang viết' );
 
+	/* ---------- Dates through REST: QTV schedules; a saved date never survives a return ---------- */
+	$rest_update = static function ( $post_id, array $params ) {
+		$request = new WP_REST_Request( 'PUT', '/wp/v2/posts/' . $post_id );
+		foreach ( $params as $key => $value ) {
+			$request->set_param( $key, $value );
+		}
+		return rest_do_request( $request );
+	};
+	$rest_date = wp_date( 'Y-m-d\TH:i:s', time() + 3 * DAY_IN_SECONDS );
+
+	wp_set_current_user( $reporter );
+	$to_schedule = $create_article( $reporter, 'article', 'pending' );
+	wp_set_current_user( $editor );
+	pgds_workflow_approve( $to_schedule, $rest_date );
+	wp_set_current_user( $admin );
+	$response = $rest_update(
+		$to_schedule,
+		array(
+			'status' => 'future',
+			'date'   => $rest_date,
+		)
+	);
+	clean_post_cache( $to_schedule );
+	$assert( ! $response->is_error() && 'future' === get_post_status( $to_schedule ), 'QTV schedules an approved article over REST with status=future and the proposed date' . ( $response->is_error() ? ' (' . $response->as_error()->get_error_message() . ')' : '' ) );
+	$assert( str_replace( 'T', ' ', $rest_date ) === get_post( $to_schedule )->post_date && '' === get_post_meta( $to_schedule, '_pgds_proposed_date', true ), 'the scheduled article takes the proposed time as post_date and the proposal is cleared' );
+	$assert( 'Thử editor' === explode( ' · ', pgds_review_approved_text( $to_schedule ) )[0], 'the approval record survives scheduling' );
+	$html = $controls( $to_schedule );
+	$assert( (bool) preg_match( '/value="at" checked=\'checked\'> Hẹn giờ/', $html ) && ! preg_match( '/value="now" checked/', $html ) && str_contains( $html, '>Giờ đăng đã hẹn</label>' ) && str_contains( $html, 'value="' . substr( $rest_date, 0, 16 ) . '" readonly>' ), 'a scheduled article reads "Hẹn giờ" with its real post date, read-only' );
+	$assert( str_contains( $html, 'Gỡ bài…' ), 'a scheduled article offers Gỡ bài…' );
+
+	wp_set_current_user( $reporter );
+	$to_return = $create_article( $reporter, 'article', 'pending' );
+	$assert( '0000-00-00 00:00:00' === get_post( $to_return )->post_date_gmt, 'a submitted article starts with a floating date' );
+	wp_set_current_user( $editor );
+	pgds_workflow_approve( $to_return, $rest_date );
+	wp_set_current_user( $admin );
+	$response = $rest_update( $to_return, array( 'date' => $rest_date ) );
+	clean_post_cache( $to_return );
+	$assert( ! $response->is_error() && 'pending' === get_post_status( $to_return ) && '0000-00-00 00:00:00' !== get_post( $to_return )->post_date_gmt, 'a QTV-style save writes the proposed date to the approved pending article' );
+	$result = pgds_workflow_return( $to_return, 'Cần kiểm tra lại số liệu.' );
+	clean_post_cache( $to_return );
+	$returned = get_post( $to_return );
+	$assert( true === $result && 'draft' === $returned->post_status && '0000-00-00 00:00:00' === $returned->post_date_gmt, 'the returned draft floats again (post_date_gmt zero)' . ( is_wp_error( $result ) ? ' (' . $result->get_error_message() . ')' : '' ) );
+	$assert( str_replace( 'T', ' ', $rest_date ) !== $returned->post_date && '' === get_post_meta( $to_return, '_pgds_proposed_date', true ) && '' === get_post_meta( $to_return, '_pgds_approved_by', true ), 'the returned draft keeps neither the proposed date nor the proposal' );
+	$live_gmt = get_post( $live )->post_date_gmt;
+	wp_set_current_user( $editor );
+	$result = pgds_workflow_unpublish( $live, 'Trùng bài.' );
+	clean_post_cache( $live );
+	$assert( true === $result && 'draft' === get_post_status( $live ) && $live_gmt === get_post( $live )->post_date_gmt, 'a taken-down article keeps its publication date' );
+
 	/* ---------- "Gửi cho" for the reporter ---------- */
 	$second_editor = $create_user( 'editor' );
 	wp_set_current_user( $reporter );
@@ -333,6 +392,12 @@ try {
 	$page   = $fetch( $admin, 'wp-admin/post.php?post=' . $pending . '&action=edit' );
 	$assert( str_contains( $page, 'var proposedDate = "' . $proposed . ':00";' ), 'QTV editor receives the proposed time for the native date (button "Lên lịch")' );
 	$assert( $before === get_post( $pending )->post_date && 'pending' === get_post_status( $pending ), 'opening the editor writes nothing to post_date' );
+	$assert( str_contains( $page, 'window.pgdsProposedDatePrefill = proposedDate;' ), 'QTV editor exposes the pre-filled date so the review script can revert it' );
+	$review_js = (string) file_get_contents( get_template_directory() . '/assets/admin/editor-review.js' );
+	$assert( str_contains( $review_js, "'return' === action" ) && str_contains( $review_js, 'getCurrentPostAttribute( \'date\' )' ), 'Trả bài… reverts the date edit to the stored date before the pre-save' );
+	$assert( str_contains( $review_js, 'didPostSaveRequestFail' ) && str_contains( $review_js, "'pgds-review-save-failed'" ), 'a failed pre-save stops the review action with a notice' );
+	$assert( str_contains( $review_js, "'unpublish' === action" ) && str_contains( $review_js, 'clearEntityRecordEdits' ), 'Gỡ bài… discards unsaved edits instead of saving them' );
+	$assert( str_contains( $review_js, "closest( '#pgds_article_meta' )" ) && str_contains( $review_js, 'metaBoxChanged' ), 'edits in the PGDS meta box force the pre-save' );
 	$page = $fetch( $reporter, 'wp-admin/post.php?post=' . $draft . '&action=edit' );
 	$assert( '' !== $page && ! str_contains( $page, 'data-pgds-review ' ) && ! str_contains( $page, 'id="pgds-review-dialog"' ) && ! str_contains( $page, 'pgds-review-approve-form' ), 'PV editor page has no review controls' );
 	$assert( str_contains( $page, 'data-pgds-assignee' ) && str_contains( $page, 'name="pgds_assignee"' ), 'PV editor page of a draft has "Gửi cho"' );
