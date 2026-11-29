@@ -143,6 +143,9 @@ corruption is unrecoverable and requires rebuilding and reseeding.
 
 - Name: **\_\_** | Contact: **\_\_** | Rollback trigger: 5xx above 5% for 5 minutes, or a
   blank page.
+- Rolling back the newsroom admin redesign (EPIC #61), including backups to take before the
+  dev → main merge, data it leaves behind and locked accounts:
+  [`docs/plans/admin-cms-rollback.md`](docs/plans/admin-cms-rollback.md).
 
 ## 10. Handover documents (§14)
 
@@ -152,6 +155,8 @@ corruption is unrecoverable and requires rebuilding and reseeding.
 | Local setup, asset build, running the import | `wp-content/themes/pgds/README.md` |
 | Local stack, and why schema must NOT be verified there | `infra/local/README.md` |
 | One-hour editor training | **`docs/EDITOR_TRAINING.md`** |
+| Newsroom admin guide (PV, BTV, QTV; Vietnamese) | `docs/huongdansudungadmin.md` |
+| Admin redesign rollback checklist | `docs/plans/admin-cms-rollback.md` |
 | Terraform stacks, backends, plan-size cap | `infra/terraform/README.md` |
 | CI/CD gates and required secrets | `.github/workflows/README.md` |
 

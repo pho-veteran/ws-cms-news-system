@@ -319,6 +319,26 @@ function pgds_admin_route_decision( $pagenow, array $query, $role ) {
 }
 
 /**
+ * Query arguments the route guard decides on.
+ *
+ * The classic editor (Lời Phật dạy, lunar notes) saves with a POST to post.php whose post ID
+ * travels in the form body as `post_ID`, not in the URL; without it the guard would see an
+ * unknown post type and refuse the save. post.php checks the nonce and the capability itself.
+ *
+ * @param string $pagenow Admin file name.
+ * @param array  $get     Unslashed $_GET.
+ * @param array  $post    Unslashed $_POST.
+ * @return array
+ */
+function pgds_admin_route_query( $pagenow, array $get, array $post ) {
+	if ( 'post.php' === $pagenow && empty( $get['post'] ) && ! empty( $post['post_ID'] ) && is_scalar( $post['post_ID'] ) ) {
+		$get['post'] = absint( $post['post_ID'] );
+	}
+
+	return $get;
+}
+
+/**
  * Apply the route decision to the current admin request.
  */
 function pgds_guard_admin_route() {
@@ -331,7 +351,9 @@ function pgds_guard_admin_route() {
 		return;
 	}
 
-	$decision = pgds_admin_route_decision( (string) $pagenow, wp_unslash( $_GET ), pgds_user_workflow_role() );
+	// phpcs:ignore WordPress.Security.NonceVerification.Missing -- routing only; post.php verifies its own nonce.
+	$query    = pgds_admin_route_query( (string) $pagenow, wp_unslash( $_GET ), wp_unslash( $_POST ) );
+	$decision = pgds_admin_route_decision( (string) $pagenow, $query, pgds_user_workflow_role() );
 	if ( 'redirect' === $decision[0] ) {
 		wp_safe_redirect( $decision[1] );
 		exit;

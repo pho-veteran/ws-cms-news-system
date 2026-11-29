@@ -1,235 +1,126 @@
-# Hướng Dẫn Sử Dụng Trang Quản Trị Admin (PGDS - Hệ Thống Tin Tức Phật Giáo)
+# Hướng dẫn sử dụng Tòa soạn PGDS
 
-Tài liệu hướng dẫn chi tiết quy trình đăng bài, quản lý nội dung và sử dụng toàn bộ tính năng trên Trang Quản trị (Admin Dashboard) của hệ thống CMS PGDS. Mỗi mục đều kèm hình ảnh chụp thực tế từ hệ thống quản trị đang chạy.
+Tòa soạn PGDS là trang quản trị của báo Phật giáo và Đời sống. Mỗi người dùng một trong ba vai trò:
 
----
+| Vai trò | Làm gì |
+| --- | --- |
+| **Phóng viên (PV)** | Viết bài, gửi duyệt, sửa bài bị trả lại. Chỉ thấy bài của mình. |
+| **Biên tập viên (BTV)** | Duyệt bài, trả bài kèm lý do, sửa bài đang hiển thị, gỡ bài, đăng Lời Phật dạy, duyệt bình luận. |
+| **Quản trị viên (QTV)** | Xuất bản và lên lịch bài đã duyệt, quản lý thành viên, phần kỹ thuật. |
 
-## 1. Đăng nhập trang Quản trị (Admin Dashboard)
+Một bài đi qua ba bước: **PV viết → BTV duyệt → QTV xuất bản**. Thanh tiến độ trên mỗi bài (PV · BTV · QTV) cho biết bài đang ở bước nào.
 
-- **Trang quản trị bản chạy thử local:** [http://localhost:8080/wp-admin](http://localhost:8080/wp-admin)
-- **Tài khoản mẫu của bản local:**
-  - **Tên đăng nhập (Username):** `admin`
-  - **Mật khẩu (Password):** `admin123`
-
-![1. Bảng điều khiển Admin Dashboard](image/01_dashboard.png)
-
-### Cấp tài khoản riêng cho Phóng viên
-
-1. Quản trị viên đăng nhập trang quản trị của tòa soạn và mở **Người dùng → Thêm người dùng mới** (**Users → Add New User**).
-2. Nhập tên đăng nhập duy nhất và email riêng của từng người, chẳng hạn `phongvien@example.test` khi chạy thử. Trong danh sách **Vai trò (Role)**, chọn **Phóng viên**.
-3. Tích **Gửi thông báo cho người dùng (Send User Notification)** rồi bấm **Thêm người dùng (Add User)**. Người nhận mở liên kết trong email để tự đặt mật khẩu và đăng nhập bằng tài khoản vừa tạo.
-4. Nếu chưa nhận được email, kiểm tra địa chỉ và thư rác. Từ danh sách **Người dùng**, quản trị viên có thể chọn **Gửi liên kết đặt lại mật khẩu (Send password reset)** ở dòng tài khoản. Người dùng cũng có thể bấm **Quên mật khẩu?** ở trang đăng nhập.
-
-Phóng viên có thể tự soạn, lưu nháp và tải ảnh. Khi đã có tít, sa-pô, nội dung và chuyên mục, bấm **Gửi duyệt (Submit for Review)** để đưa bài vào **Chờ duyệt**. **Biên tập viên** có thể soạn, biên tập và xuất bản bài viết. **Quản trị viên** quản lý tài khoản, cấu hình hệ thống và có quyền xuất bản.
+> Giao diện có thể hiện tên nút gốc của WordPress bằng tiếng Anh. Tài liệu ghi cả hai: **Gửi duyệt** (*Submit for Review*), **Lưu nháp** (*Save draft*), **Đăng** (*Publish*), **Lên lịch** (*Schedule*), **Lưu** (*Save*).
 
 ---
 
-## 2. Tổng quan Thanh Menu Quản trị PGDS
+## 1. Phóng viên: bắt đầu trong 5 phút
 
-Trên thanh menu bên trái màn hình sau khi đăng nhập thành công, hệ thống phân chia rõ ràng từng khu vực chuyên môn:
+*(Phần này vừa một trang in. Hình minh họa ở mục 1.1.)*
 
-| Menu | Chức năng chính | Ảnh minh họa |
-| :--- | :--- | :--- |
-| **Dashboard** | Bảng điều khiển tổng quan thông số bài viết, bình luận và trạng thái hệ thống. | `01_dashboard.png` |
-| **Bài viết** | Quản lý các bài viết tin tức thông thường (*Tin Phật sự, Sống an lành, Phật tích, Tốt đời đẹp đạo, Lối sống xanh...*). | `02_baiviet_list.png` |
-| **E-magazine** | Đăng bài và trình trình bày bài viết dạng Tạp chí điện tử đồ họa cao cấp. | `04_emagazine_list.png` |
-| **Video** | Quản lý các bài viết dạng Video (tự động đồng bộ từ YouTube). | `06_video_list.png` |
-| **Vietnam Buddhism** | Quản lý danh mục bài viết tiếng Anh dành cho độc giả quốc tế. | `08_vietnambuddhism_list.png` |
-| **Lời Phật dạy** | Quản lý trích dẫn triết lý Lời Phật dạy hiển thị ở sidebar và trang chủ. | `09_loiphatday_list.png` |
-| **Comments** | Duyệt, phản hồi và xử lý các bình luận từ độc giả gửi về. | `10_comments_list.png` |
-| **Media** | Thư viện tải lên và quản lý hình ảnh, tệp đính kèm. | `11_media_library.png` |
+1. **Đăng nhập.** Lần đầu, mở link kích hoạt QTV gửi qua Zalo/Messenger, đặt mật khẩu (link dùng một lần, hết hạn sau 72 giờ). Những lần sau, vào địa chỉ trang quản trị (`…/wp-admin`) và đăng nhập. Quên mật khẩu thì nhờ QTV bấm **Đặt lại MK** để gửi link mới.
+2. **Tòa soạn** là trang đầu tiên. Ba cột: **Cần sửa lại** (bài BTV trả về), **Đang viết**, **Đã gửi, đang chờ**. Dưới đó là **Thông báo** (chấm đỏ là chưa đọc) và **Lịch xuất bản**.
+3. **Viết bài.** Bấm nút đen **Viết bài** góc trên bên phải, chọn loại: **Bài viết** (tin thường), **E-magazine**, **Video** hoặc **Vietnam Buddhism** (tiếng Anh). Bài chỉ được tạo khi bạn bấm Lưu.
+4. **Điền bài:**
+   - **Tít**: dòng tiêu đề trên cùng của trình soạn. **Nội dung**: gõ ngay bên dưới.
+   - Kéo xuống khung **Nội dung và hiển thị PGDS**: chọn **Chuyên mục bài viết (bắt buộc)**, điền **Sa-pô**.
+   - **Ảnh**: ảnh bìa ở **Ảnh đại diện** (*Set featured image*) cột phải; ảnh trong bài dùng khối **Ảnh**, nhớ ghi chú thích và nguồn. Bài **Video** cần link YouTube.
+   - **Gửi cho**: ô **Biên tập viên nhận bài**. Để **Ban biên tập** nếu ai trực cũng được, hoặc chọn đúng BTV phụ trách.
+5. **Gửi duyệt.** Bấm nút xanh **Gửi duyệt** (*Submit for Review*) góc trên, rồi bấm lại nút đó trong bảng hiện ra. Bài phải có tít, sa-pô, nội dung và chuyên mục mới gửi được. Chưa xong thì bấm **Lưu nháp**.
+6. **Xem bài bị trả.** Khi BTV trả bài, bạn thấy:
+   - chấm đỏ ở chuông và dòng "… đã trả bài … kèm ghi chú" trong **Thông báo**;
+   - bài ở cột **Cần sửa lại** và ở **Bài viết → Bị trả lại**, nhãn đỏ **BTV trả lại**, ô hồng ghi **lý do** của BTV;
+   - trong trình soạn, bấm biểu tượng **Ghi chú** (bong bóng lời thoại, góc trên) để đọc ghi chú "Trả bài: …".
+7. **Sửa và gửi lại.** Bấm **Sửa bài**, sửa theo lý do, bấm **Gửi duyệt** lần nữa. Ô **Gửi cho** giữ người nhận cũ. Bài về **Chờ duyệt**, lý do cũ được xóa.
 
----
+Sau khi BTV duyệt, bài sang **Chờ xuất bản**; QTV đăng hoặc hẹn giờ. Bạn theo dõi ở cột **Đã gửi, đang chờ** và **Bài viết → Đã xuất bản**.
 
-## 3. Hướng dẫn chi tiết Đăng bài viết theo từng Chuyên mục
+### 1.1. Hình minh họa cho Phóng viên
 
-### 🎬 3.1. Đăng bài Video (Chuyên mục Media > Video)
+![Tòa soạn của Phóng viên: Cần sửa lại, Đang viết, Đã gửi đang chờ](image/admin-guide/pv-01-toa-soan.png)
 
-1. **Truy cập danh sách Video:** Chọn menu **Video** trên thanh sidebar trái.
-   
-   ![Danh sách bài viết Video trong Admin](image/06_video_list.png)
+![Nút Viết bài mở hộp chọn loại bài](image/admin-guide/pv-02-viet-bai.png)
 
-2. **Tạo bài viết Video mới:** Nhấn nút **Add New Video** (hoặc vào menu **Bài viết** ➔ **Viết bài mới**).
-3. **Nhập thông tin Video:**
-   - **Tiêu đề bài viết:** Điền tiêu đề bài video.
-   - **Thẻ Video (Video YouTube):** Dán đường dẫn YouTube (VD: `https://www.youtube.com/watch?v=...`) hoặc Mã Video 11 ký tự.
-     > 💡 **Tự động hóa:** Hệ thống tự động lấy tiêu đề, ảnh Poster Thumbnail và Thời lượng (Duration) từ YouTube.
-   - **Chuyên mục chính:** Hệ thống chọn mặc định là `Video`.
-   - **Sa-pô:** Nhập đoạn dẫn tóm tắt video.
-   - **Tên tác giả hiển thị:** Nhập tên tác giả hoặc đơn vị thực hiện (VD: `Minh Anh`).
+![Khung Nội dung và hiển thị PGDS: Gửi cho, Loại nội dung, Chuyên mục bài viết](image/admin-guide/pv-03-gui-cho.png)
 
-   ![Giao diện soạn thảo bài viết Video mới](image/07_video_editor.png)
+![Danh sách Bị trả lại: nhãn BTV trả lại và lý do của BTV](image/admin-guide/pv-04-bi-tra-lai.png)
 
-4. **Đăng bài:** Nhấn nút **Publish (Đăng bài)** ở góc phải trên.
+![Ghi chú "Trả bài: …" trong trình soạn](image/admin-guide/pv-05-ghi-chu.png)
 
----
+Trên điện thoại, danh sách xếp thành thẻ; bấm nút ☰ góc trái để mở menu.
 
-### 📖 3.2. Đăng bài Tạp chí Điện tử (E-magazine) — Hướng dẫn chi tiết
-
-#### 🎯 Mục đích & Đặc điểm bài viết E-magazine:
-Bài viết **E-magazine** là các tác phẩm báo chí chuyên sâu đa phương tiện (*Multimedia Journalism*). Trang chi tiết E-magazine được thiết kế với không gian hiển thị mở rộng (Wide / Full width), phông chữ nghệ thuật, khối trích dẫn nổi bật và các bộ ảnh đôi/ảnh tràn màn hình mang lại trải nghiệm xem như một tạp chí in cao cấp.
-
-![Danh sách bài viết E-magazine](image/04_emagazine_list.png)
-
-#### 📝 Quy trình 5 bước đăng bài E-magazine chuẩn:
-
-1. **Bước 1: Khởi tạo bài viết E-magazine mới:**
-   - Trên menu quản trị bên trái, chọn **E-magazine** ➔ nhấn nút **Add New E-magazine** (hoặc truy cập **Bài viết** ➔ **Viết bài mới**).
-
-2. **Bước 2: Nhập Tiêu đề & Cấu hình thuộc tính PGDS:**
-   - **Tiêu đề bài viết:** Nhập tiêu đề lớn tác phẩm E-magazine.
-   - **Khung cấu hình PGDS (ở cột phải hoặc bên dưới bài viết):**
-     - **Chuyên mục chính:** Đảm bảo hệ thống chọn `E-magazine` (Tuyệt đối không đổi sang chuyên mục khác để giữ đúng layout E-magazine).
-     - **Sa-pô (Tóm tắt):** Nhập đoạn mở đầu ngắn gọn, ấn tượng dẫn dắt độc giả.
-     - **Tên tác giả hiển thị:** Điền tên Biên tập viên / Nhiếp ảnh gia thực hiện (VD: `Nguyễn Văn A - Ảnh: Hoàng Nam`).
-
-3. **Bước 3: Tải Ảnh đại diện Bìa (Featured Image):**
-   - Ở cột cấu hình bên phải, tìm đến mục **Ảnh đại diện (Featured Image)**.
-   - Chọn ảnh bìa đủ nét và giữ tỷ lệ gốc. Trang chi tiết hiển thị toàn bộ ảnh bìa dù ảnh ngang, dọc hay vuông. Có thể nhập chú thích và văn bản thay thế trong Thư viện Media.
-
-4. **Bước 4: Sử dụng 5 Mẫu Gutenberg Block Patterns E-magazine chuẩn (Kèm ảnh chụp thực tế từng ô):**
-
-   Nhấn vào nút biểu tượng **`+` (Add Block)** ở góc trên bên trái trình soạn thảo Gutenberg ➔ chuyển sang tab **Patterns (Mẫu định dạng)** ➔ chọn nhóm **PGDS E-magazine**.
-
-   ![Giao diện soạn thảo E-magazine Gutenberg tổng quan](image/05_emagazine_editor.png)
-
-   Chi tiết 5 mẫu thiết kế E-magazine chuyên dụng với thông tin điền mẫu thực tế:
-
-   ---
-
-   📌 **Mẫu 1: Chapter Heading (Tiêu đề Chương / Phân đoạn)**
-   - **Công dụng:** Chia bài viết E-magazine dài thành các chương hoặc phân đoạn chủ đề nhỏ giúp độc giả dễ theo dõi.
-   - **Cấu trúc mẫu:** Chữ *"Chương 01"*, *"Chương 02"* phía trên kèm thẻ Tiêu đề H2 lớn phía dưới.
-   - **Thông tin điền mẫu trong hệ thống:**
-     - *Chữ phân đoạn:* `Chương 01`
-     - *Tiêu đề chương:* `Hành trình Khai sáng và Nhận thức Tự tính`
-
-   ![Mẫu 1: Chapter Heading thực tế](image/pattern1_chapter.png)
-
-   ---
-
-   📌 **Mẫu 2: Pull Quote (Khối trích dẫn nổi bật)**
-   - **Công dụng:** Đóng khung câu nói hay, triết lý hoặc thông điệp quan trọng nhất trong bài viết.
-   - **Định dạng:** Chữ trích dẫn khổ lớn nghệ thuật kèm tên nhân vật/nguồn trích dẫn phía dưới.
-   - **Thông tin điền mẫu trong hệ thống:**
-     - *Nội dung trích dẫn:* `"Giữ tâm thanh tịnh giữa biến động cuộc đời chính là suối nguồn của sự an lạc vĩnh hằng."`
-     - *Nguồn trích dẫn / Tác giả:* `Thượng tọa Thích Thanh Từ — Thiền viện Trúc Lâm`
-
-   ![Mẫu 2: Pull Quote thực tế](image/pattern2_pullquote.png)
-
-   ---
-
-   📌 **Mẫu 3: Wide Image (Ảnh tràn chiều rộng - Wide Width)**
-   - **Công dụng:** Chèn bức ảnh khổ rộng vươn ra 2 bên lề cột nội dung chính bài viết.
-   - **Thông tin điền mẫu trong hệ thống:**
-     - *Ảnh tải lên:* Ảnh khung cảnh lễ hội / sự kiện chất lượng cao.
-     - *Chú thích ảnh & Nguồn:* `Ảnh 1: Quang cảnh Đại lễ Vesak rực rỡ sắc màu tâm linh — Ảnh: Ban Biên Tập PGDS`
-
-   ![Mẫu 3: Wide Image thực tế](image/pattern3_wideimage.png)
-
-   ---
-
-   📌 **Mẫu 4: Image Pair (Bộ ảnh đôi 2 cột)**
-   - **Công dụng:** Hiển thị 2 bức ảnh song song cạnh nhau trên 2 cột kèm chú thích độc lập cho từng ảnh.
-   - **Thông tin điền mẫu trong hệ thống:**
-     - *Ảnh bên trái & Chú thích:* `Ảnh trái: Nghi lễ dâng hoa cầu nguyện bình an cho vạn chúng`
-     - *Ảnh bên phải & Chú thích:* `Ảnh phải: Chư tôn đức tăng ni thực hiện nghi thức thắp nến hoa đăng`
-
-   ![Mẫu 4: Image Pair thực tế](image/pattern4_imagepair.png)
-
-   ---
-
-   📌 **Mẫu 5: Full Image (Ảnh tràn toàn màn hình - Full Width)**
-   - **Công dụng:** Chèn bức ảnh điểm nhấn vươn tràn 100% toàn bộ chiều rộng màn hình thiết bị độc giả.
-   - **Thông tin điền mẫu trong hệ thống:**
-     - *Ảnh tải lên:* Ảnh panorama toàn cảnh góc rộng nét cao.
-     - *Chú thích ảnh & Tác giả:* `Ảnh tràn toàn màn hình: Toàn cảnh không gian linh thiêng từ trên cao — Tác giả: Phóng viên Hoàng Nam`
-
-   ![Mẫu 5: Full Image thực tế](image/pattern5_fullimage.png)
-
-   ---
-
-5. **Bước 5: Xem trước & Xuất bản:**
-   - Nhấn nút **Xem trước (Preview)** ở góc trên bên phải để xem thử hiển thị E-magazine.
-   - Nhấn nút **Publish (Đăng bài)** để phát hành bài viết E-magazine công khai.
+![Bị trả lại trên điện thoại](image/admin-guide/pv-06-bi-tra-lai-390.png)
 
 ---
 
-### 📰 3.3. Đăng bài Tin tức thông thường (Tin Phật sự, Sống an lành, Phật tích...)
+## 2. Biên tập viên
 
-1. **Truy cập:** Chọn menu **Bài viết (Posts)** ➔ Danh sách toàn bộ tin tức hiển thị.
+**Hàng đợi.** **Bài viết** mở sẵn danh sách **Chờ duyệt**. Bật ô **Gửi cho tôi** để chỉ xem bài PV gửi đích danh cho bạn. Trên **Tòa soạn**: **Gửi cho bạn**, **Chờ duyệt, cả ban**, **Đã duyệt, chờ QTV**. Lọc thêm theo loại bài, chuyên mục, tác giả.
 
-   ![Danh sách bài viết Tin tức](image/02_baiviet_list.png)
+![Danh sách Chờ duyệt của BTV, có ô Gửi cho tôi](image/admin-guide/btv-01-cho-duyet.png)
 
-2. **Nhấn Viết bài mới (Add New):**
+**Duyệt.** Mở bài, kéo xuống phần **Thời gian xuất bản** trong khung PGDS. Chọn **Ngay khi QTV xuất bản**, hoặc **Hẹn giờ** rồi nhập **Giờ đăng đề xuất**. Bấm **Duyệt bài**. Bài sang **Chờ xuất bản**; giờ đề xuất hiện trong **Lịch xuất bản** của QTV. Nút xanh *Submit for Review* ở góc trên chỉ lưu thay đổi, không duyệt bài.
 
-   ![Giao diện viết bài mới chuẩn](image/03_baiviet_editor.png)
+![Duyệt bài với Giờ đăng đề xuất](image/admin-guide/btv-02-duyet.png)
 
-3. **Nhập dữ liệu:**
-   - **Tiêu đề & Nội dung:** Điền tiêu đề và soạn nội dung chi tiết.
-   - **Chuyên mục bài viết:** Chọn chuyên mục chính trong khung PGDS. Trường này để trống lúc tạo bài và bắt buộc trước khi gửi duyệt, xuất bản hoặc hẹn giờ. Có thể lưu nháp để chọn sau.
-   - **Chuyên mục phụ (Categories):** Tích thêm chuyên mục phụ trong bảng bên phải nếu cần. Trong khung PGDS, nhập Sa-pô và Tên tác giả hiển thị.
-   - **Ảnh đại diện:** Chọn ảnh cho thẻ bài và khi chia sẻ. Với Bài viết và Vietnam Buddhism, dùng block **Ảnh (Image)** trong nội dung để đặt ảnh ở vị trí mong muốn và nhập chú thích.
-4. **Đăng bài:** Nhấn **Publish (Đăng bài)**.
+**Trả bài.** Bấm **Trả bài…**, chọn lý do nhanh (Thiếu nguồn ảnh, Sa-pô quá dài, …) hoặc tự viết vào ô **Lý do** (bắt buộc), bấm **Trả bài**. Bài về **Bị trả lại**, PV nhận thông báo, lý do được lưu thành ghi chú trong bài.
 
----
+![Hộp Trả bài cho tác giả](image/admin-guide/btv-03-tra-bai.png)
 
-### Sửa bài bị gắn nhầm Tin Phật sự
+**Sửa bài đang hiển thị.** Mở bài từ **Đã xuất bản**, sửa, bấm **Lưu** (*Save*) góc trên. Bài vẫn hiển thị, bạn đọc thấy bản mới ngay.
 
-Mở bài trong trình soạn thảo và xác nhận **Chuyên mục bài viết** đúng trong khung PGDS. Trong bảng **Chuyên mục** bên phải, bỏ chọn **Tin Phật sự** nếu bài không thuộc mục này, rồi cập nhật và kiểm tra lại ở danh sách bài. Giữ các chuyên mục phụ đã chọn có chủ đích.
+**Gỡ bài.** Trong bài đang hiển thị, bấm **Gỡ bài…**, ghi lý do (bắt buộc), bấm **Gỡ bài**. Bài biến khỏi trang đọc (link trả về "không tìm thấy"), nằm ở **Gỡ xuống**, PV nhận thông báo kèm lý do. Muốn đăng lại thì báo QTV.
 
-### 🌏 3.4. Đăng bài Tiếng Anh (Vietnam Buddhism)
+![Hộp Gỡ bài khỏi trang](image/admin-guide/btv-04-go-bai.png)
 
-1. **Truy cập:** Chọn menu **Vietnam Buddhism** trên thanh điều hướng.
+**Lưu ý khi duyệt:**
+- Bài **Video** phải có link YouTube hợp lệ, nếu không hệ thống báo "Chưa duyệt. Bài Video cần có video YouTube hợp lệ."
+- Bài **E-magazine** có **Checklist E-magazine** (ảnh bìa, chú thích, tác giả, nguồn ảnh, tiêu đề chương). Đây chỉ là nhắc nhở, không chặn lưu hay duyệt. Năm mẫu trình bày E-magazine nằm ở nút **+** → **Patterns** → **PGDS E-magazine**, và chỉ có trong bài E-magazine.
 
-   ![Danh sách bài viết Vietnam Buddhism](image/08_vietnambuddhism_list.png)
+**Lời Phật dạy.** Menu **Lời Phật dạy** → **Thêm lời dạy**. Nhập tiêu đề và **Video YouTube** (bắt buộc khi đăng), bấm **Đăng** (*Publish*). BTV đăng thẳng, không qua QTV. Bạn đọc bấm vào lời dạy sẽ mở video trên YouTube.
 
-2. **Soạn bài viết:**
-   - Nhập Tiêu đề & Nội dung bài viết bằng Tiếng Anh.
-   - Chuyên mục chính mặc định chọn `Vietnam Buddhism`.
-   - Điền Sa-pô và Tác giả bài viết.
-3. **Đăng bài:** Nhấn **Publish**.
+**Bình luận.** Menu **Bình luận**: duyệt, trả lời, đánh dấu spam hoặc xóa bình luận của bạn đọc.
+
+![Menu trên điện thoại: bấm ☰ để mở, Esc hoặc bấm ra ngoài để đóng](image/admin-guide/btv-05-menu-390.png)
 
 ---
 
-## 4. Quản lý Nội dung bổ sung
+## 3. Quản trị viên
 
-### ☸️ 4.1. Quản lý Lời Phật dạy
+**Chờ xuất bản.** **Bài viết** mở sẵn **Chờ xuất bản**. Dòng **Hẹn đăng 09:30 · 02/12** là giờ BTV đề xuất. **Tòa soạn** có **Chờ xuất bản**, **Hẹn giờ**, **Đã gỡ** và **Lịch xuất bản**.
 
-1. Chọn menu **Lời Phật dạy** trên thanh Admin.
+![Tòa soạn của QTV](image/admin-guide/qtv-01-toa-soan.png)
 
-   ![Danh sách Lời Phật dạy](image/09_loiphatday_list.png)
+![Danh sách Chờ xuất bản](image/admin-guide/qtv-02-cho-xuat-ban.png)
 
-2. Nhấn nút **Thêm lời dạy** để tạo mới câu trích dẫn triết lý Lời Phật dạy hiển thị ở khối Sidebar và Trang chủ.
+**Lên lịch / Xuất bản.** Mở bài:
+- Có giờ đề xuất: ngày đăng đã được điền sẵn, nút xanh đọc **Lên lịch** (*Schedule*). Bấm, rồi bấm **Lên lịch** lần nữa để xác nhận. Bài sang **Hẹn giờ** và tự lên trang đúng giờ. Muốn đổi giờ, sửa ngày đăng ở cột phải trước khi bấm.
+- Không có giờ đề xuất: nút đọc **Đăng** (*Publish*). Bấm hai lần (nút và xác nhận), bài lên trang ngay.
+- Bài **Gỡ xuống** cần đăng lại: mở bài, bấm **Đăng**. Ghi chú gỡ được xóa.
 
----
+![Bài có giờ đề xuất: nút Lên lịch (Schedule)](image/admin-guide/qtv-03-len-lich.png)
 
-### 💬 4.2. Quản lý Bình luận độc giả (Comments)
+**Thành viên.**
+- **Thêm:** bấm **Thêm thành viên**, nhập **Họ và tên**, **Email**, **Nhóm / lớp** (không bắt buộc), chọn vai trò, bấm **Tạo tài khoản**. Hộp **Đã thêm thành viên** hiện **link kích hoạt**: bấm **Sao chép** và **tự gửi** cho người đó qua Zalo hoặc Messenger. Tòa soạn không gửi email. Link dùng một lần, hết hạn sau 72 giờ. Bấm **Thêm người tiếp theo** để thêm tiếp.
+- **Đổi vai trò:** chọn vai trò mới ở ô trong dòng của người đó; lưu ngay (có thông báo nhỏ). Bạn không đổi được vai trò của chính mình.
+- **Đặt lại mật khẩu:** **Đặt lại MK** tạo link mới để gửi tay.
+- **Khóa:** bấm **Khóa**, xác nhận. Người đó bị đăng xuất và không đăng nhập được nữa; bài cũ vẫn giữ tên tác giả. **Mở khóa** để cho dùng lại. Khóa thay cho xóa tài khoản.
+- Chưa có nhập danh sách từ CSV: thêm từng người.
 
-1. Vào menu **Comments (Bình luận)**.
+![Thành viên](image/admin-guide/qtv-04-thanh-vien.png)
 
-   ![Giao diện Quản lý Bình luận](image/10_comments_list.png)
+![Link kích hoạt sau khi thêm thành viên](image/admin-guide/qtv-05-link-kich-hoat.png)
 
-2. Rê chuột vào từng bình luận để thực hiện các thao tác:
-   - **Approve:** Duyệt hiển thị công khai bình luận.
-   - **Reply:** Trả lời trực tiếp bình luận của độc giả.
-   - **Spam / Trash:** Loại bỏ bình luận rác hoặc xóa khỏi hệ thống.
-
----
-
-### 🖼️ 4.3. Quản lý Thư viện Media (Thư viện tệp)
-
-1. Chọn menu **Media** ➔ chọn **Thư viện (Library)**.
-
-   ![Giao diện Thư viện Media](image/11_media_library.png)
-
-2. Phóng viên có thể tải lên, tìm và dùng ảnh trong bài, cũng như chỉnh sửa chú thích và văn bản thay thế của ảnh mình tải lên.
-3. Quản trị viên phụ trách xóa tệp khỏi Thư viện Media. Trước khi xóa, kiểm tra các bài đang dùng tệp vì một ảnh có thể xuất hiện ở nhiều bài.
+**Kỹ thuật (wp-admin).** Mục cuối menu, chỉ QTV có. Đây là các màn hình gốc của WordPress: Media, Trang, Giao diện, Plugin, Cài đặt, Người dùng, Công cụ. PV và BTV không vào được các màn hình này (hệ thống báo "Trang này không dành cho tài khoản của bạn"). Thông tin pháp lý ở chân trang phải được điền trước khi phát hành; nếu thiếu, Tòa soạn của QTV hiện nhắc **Điền ngay**.
 
 ---
 
-## 5. Lưu ý quan trọng dành cho Biên tập viên
+## 4. Hỏi nhanh
 
-- **Định dạng thời gian công bố:** Hệ thống hiển thị chuẩn `YYYY-MM-DD HH:mm:ss` (Ví dụ: `2026-09-08 22:46:00`).
-- **Tên tác giả:** Nhập trực tiếp tên tác giả trong ô cấu hình PGDS, hệ thống hiển thị chính xác tên tác giả mà không tự thêm từ *"Theo"* phía trước.
-- **Chuyên mục chính (Primary Category):** Luôn kiểm tra ô chọn *Chuyên mục chính* để định vị chính xác bài viết xuất hiện ở trang giao diện tương ứng.
+| Tình huống | Làm gì |
+| --- | --- |
+| Bấm **Gửi duyệt** nhưng bài vẫn ở **Đang viết** | Thiếu tít, sa-pô, nội dung hoặc chuyên mục. Đọc thông báo hiện trong trình soạn rồi bổ sung. |
+| PV không thấy nút **Đăng** | Đúng như thiết kế: chỉ QTV xuất bản bài viết. |
+| Mở bài thấy WordPress báo bài đang được người khác sửa | Người khác đang mở bài. Đợi họ đóng trình soạn (khoảng 2–3 phút sau khi họ rời đi), hoặc chọn tiếp quản nếu chắc họ đã xong. |
+| Bài hẹn giờ của mình không bấm vào được ở Tòa soạn (PV) | Bình thường: PV không mở được bài đã lên lịch hoặc đã đăng; nhờ BTV nếu cần sửa. |
+| Không đăng nhập được, báo "Tài khoản này đã bị khóa" | Liên hệ QTV. |
