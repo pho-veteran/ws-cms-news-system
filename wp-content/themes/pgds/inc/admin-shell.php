@@ -40,7 +40,6 @@ function pgds_admin_pages() {
 			'title'      => 'Thành viên',
 			'capability' => 'manage_options',
 			'icon'       => 'dashicons-groups',
-			// Away from 5-8, which pgds_register_editorial_surface_menus() writes directly.
 			'position'   => 72,
 		),
 	);
@@ -138,8 +137,7 @@ function pgds_arrange_admin_menu() {
 		// Native screens stay reachable; shell.css shows them only outside the PGDS pages.
 		foreach ( $menu as $item ) {
 			$slug = $item[2] ?? '';
-			$hook = $item[5] ?? '';
-			if ( in_array( $slug, $placed, true ) || 0 === strpos( (string) $hook, 'menu-posts-' ) || false !== strpos( (string) ( $item[4] ?? '' ), 'wp-menu-separator' ) ) {
+			if ( in_array( $slug, $placed, true ) || false !== strpos( (string) ( $item[4] ?? '' ), 'wp-menu-separator' ) ) {
 				continue;
 			}
 			$item[4]   = ( $item[4] ?? '' ) . ' pgds-native';
@@ -283,7 +281,9 @@ function pgds_admin_route_decision( $pagenow, array $query, $role ) {
 		if ( $status && ! in_array( $status, pgds_status_tabs( $role ), true ) ) {
 			$status = '';
 		}
-		return array( 'redirect', pgds_articles_url( $status ) );
+		// Links from the old per-type lists ("Quay lại danh sách …") keep their type as the list filter.
+		$type = isset( $query['pgds_surface'] ) ? pgds_sanitize_editorial_surface( $query['pgds_surface'] ) : '';
+		return array( 'redirect', pgds_articles_url( $status, $type ? array( 'type' => $type ) : array() ) );
 	}
 
 	if ( 'qtv' === $role ) {

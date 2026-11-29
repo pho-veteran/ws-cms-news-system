@@ -1664,25 +1664,10 @@ try {
 		pgds_cms_editor_assert( 'emagazine' !== pgds_get_editorial_classification( $recommendation->ID )['surface'], 'latest recommendation strip excludes E-magazine posts' );
 	}
 
-	$previous_menu = $GLOBALS['menu'] ?? array();
-	$previous_submenu = $GLOBALS['submenu'] ?? array();
-	$GLOBALS['menu'] = array(
-		5  => array( 'Posts', 'edit_posts', 'edit.php' ),
-		25 => array( 'Comments', 'moderate_comments', 'edit-comments.php' ),
-	);
-	$GLOBALS['submenu']['edit.php'] = array( array( 'All Posts', 'edit_posts', 'edit.php' ) );
-	pgds_register_editorial_surface_menus();
-	$surface_menu_urls = array();
-	foreach ( $GLOBALS['menu'] as $menu_item ) {
-		if ( isset( $menu_item[2] ) && str_contains( $menu_item[2], 'pgds_surface=' ) ) {
-			$surface_menu_urls[] = $menu_item[2];
-		}
-	}
-	pgds_cms_editor_assert( 4 === count( $surface_menu_urls ), 'admin sidebar exposes exactly four top-level editorial menus' );
-	$menu_slugs = wp_list_pluck( $GLOBALS['menu'], 2 );
-	pgds_cms_editor_assert( in_array( 'edit-comments.php', $menu_slugs, true ), 'native Comments screen remains available for moderation and deletion' );
-	$GLOBALS['menu'] = $previous_menu;
-	$GLOBALS['submenu'] = $previous_submenu;
+	// Phase 3 (#65) drops the four surface menus; "Bài viết" and its status sub-menu replace them
+	// (admin-shell-regression.php checks the rendered sidebar per role).
+	pgds_cms_editor_assert( ! function_exists( 'pgds_register_editorial_surface_menus' ) && ! has_action( 'admin_menu', 'pgds_register_editorial_surface_menus' ), 'the four surface menus are gone from the admin sidebar' );
+	pgds_cms_editor_assert( has_action( 'pgds_admin_page_articles', 'pgds_render_articles_page' ), 'the "Bài viết" page renders the newsroom article list' );
 
 	$lunar_post_type = get_post_type_object( 'pgds_lunar_note' );
 	pgds_cms_editor_assert(
