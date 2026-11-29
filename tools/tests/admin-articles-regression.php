@@ -230,7 +230,16 @@ try {
 	$assert( str_contains( $publish_page, 'pgds-prog is-ok' ) && str_contains( $publish_page, 'Hoàn tất' ), 'a published row shows the green finished progress' );
 	$ready_page = $request( $admin, 'admin.php?page=pgds-articles&status=ready' )['body'];
 	$assert( str_contains( $ready_page, 'Xuất bản…' ) && str_contains( $ready_page, 'Duyệt bởi Trần Thu Hà' ), 'QTV sees "Xuất bản…" and "Duyệt bởi" on approved articles' );
-	$assert( ! str_contains( $pending_page . $ready_page . $publish_page, 'admin-post.php' ) && ! preg_match( '/>(Trả bài…|Gỡ bài…|Duyệt)</u', $pending_page . $ready_page . $publish_page ), 'list rows carry one open link only; Duyệt, Trả bài and Gỡ bài live in the meta box (decision for #65)' );
+	// The topbar's language switch posts to admin-post.php on every screen; only the list body counts here.
+	$list_pages = (string) preg_replace( '#<form class="pgds-locale".*?</form>#s', '', $pending_page . $ready_page . $publish_page );
+	$assert( ! str_contains( $list_pages, 'admin-post.php' ) && ! preg_match( '/>(Trả bài…|Gỡ bài…|Duyệt)</u', $list_pages ), 'list rows carry one open link only; Duyệt, Trả bài and Gỡ bài live in the meta box (decision for #65)' );
+
+	/* Pager: prev/next buttons around the page numbers. */
+	$assert( array( 1, 0, 4, 5, 6, 0, 10 ) === pgds_pager_numbers( 5, 10 ) && array( 1, 2, 3, 4, 5 ) === pgds_pager_numbers( 3, 5 ) && array( 1 ) === pgds_pager_numbers( 1, 1 ), 'pager numbers: first, last, current ±1, "…" for gaps of two or more' );
+	$pager = pgds_render_pager( 5, 10, admin_url( 'admin.php?page=pgds-articles&status=draft' ) );
+	$assert( str_contains( $pager, 'class="pgds-pager__btn pgds-pager__prev" href="' ) && str_contains( $pager, 'paged=4' ) && str_contains( $pager, 'class="pgds-pager__btn pgds-pager__next" href="' ) && str_contains( $pager, 'paged=6' ) && str_contains( $pager, 'aria-current="page"' ) && 2 === substr_count( $pager, 'pgds-pager__gap' ), 'page 5 of 10: both buttons link, the current page is marked, two gaps' );
+	$pager = pgds_render_pager( 1, 3, admin_url( 'admin.php?page=pgds-articles' ) );
+	$assert( str_contains( $pager, '<span class="pgds-pager__btn pgds-pager__prev" aria-disabled="true">' ) && str_contains( $pager, 'pgds-pager__next" href="' ), 'page 1: "Trang trước" stays in place, disabled' );
 	$reporter_list = $request( $reporter, 'admin.php?page=pgds-articles&status=draft' )['body'];
 	$assert( ! str_contains( $reporter_list, 'id="pgds-filter-author"' ) && ! str_contains( $reporter_list, 'Gửi cho tôi' ) && str_contains( $reporter_list, 'Chỉ hiện bài của bạn.' ), 'reporters get neither the author filter nor "Gửi cho tôi"' );
 
@@ -268,7 +277,7 @@ try {
 		);
 	}
 	$pv_home = $request( $reporter, 'admin.php?page=pgds-newsroom' )['body'];
-	$assert( str_contains( $pv_home, 'Cần sửa lại' ) && str_contains( $pv_home, 'Ảnh chưa ghi nguồn.' ) && str_contains( $pv_home, 'pgds-dot' ), 'PV Tòa soạn shows the returned article with its reason and the bell dot' );
+	$assert( str_contains( $pv_home, 'Cần sửa lại' ) && str_contains( $pv_home, 'Ảnh chưa ghi nguồn.' ) && ! str_contains( $pv_home, 'pgds-bell' ), 'PV Tòa soạn shows the returned article with its reason (the topbar has no bell since A11)' );
 	$qtv_home = $request( $admin, 'admin.php?page=pgds-newsroom' )['body'];
 	$assert( str_contains( $qtv_home, 'Chờ xuất bản' ) && str_contains( $qtv_home, 'Hẹn giờ' ) && str_contains( $qtv_home, 'Đã gỡ' ), 'QTV Tòa soạn shows Chờ xuất bản, Hẹn giờ and Đã gỡ' );
 
@@ -512,9 +521,6 @@ try {
 	$union = array_unique( array_merge( $page_one, $page_two ) );
 	$assert( 23 === $pager_count && 23 === (int) $pager_query->found_posts && 20 === count( $pager_query->posts ), sprintf( 'found_posts equals the count (%d / %d) and page 1 holds min(20, count) rows (%d)', $pager_query->found_posts, $pager_count, count( $pager_query->posts ) ) );
 	$assert( 20 === count( $page_one ) && 3 === count( $page_two ) && 23 === $declared_one && 23 === $declared_two && 23 === count( $union ) && ! array_diff( $paged, $union ), sprintf( 'the two pages hold 20 + 3 distinct rows that add up to the count (%d + %d, declared %d / %d, %d distinct)', count( $page_one ), count( $page_two ), $declared_one, $declared_two, count( $union ) ) );
-	$first_html = pgds_render_article_pager( 1, 2, admin_url( 'admin.php?page=pgds-articles' ) );
-	$assert( str_contains( $first_html, '<span class="pgds-btn pgds-pager__step" aria-disabled="true">' ) && str_contains( $first_html, 'aria-current="page" aria-label="Trang 1"' ) && 1 === preg_match( '#<a class="pgds-btn pgds-pager__step" href="[^"]*paged=2[^"]*">Trang sau#', $first_html ), 'page 1 of 2: "Trang trước" disabled, page 1 current, "Trang sau" links to page 2' );
-	$assert( array( 1, 0, 4, 5, 6, 0, 10 ) === pgds_article_pager_numbers( 5, 10 ) && array( 1, 2, 3 ) === pgds_article_pager_numbers( 2, 3 ) && array( 1, 2, 3, 4, 0, 9 ) === pgds_article_pager_numbers( 3, 9 ), 'the pager shows the first, last and current page with one neighbour each, "…" for longer gaps' );
 	wp_set_current_user( $original_user );
 } catch ( Throwable $exception ) {
 	$assert( false, $exception->getMessage() );

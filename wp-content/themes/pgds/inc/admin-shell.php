@@ -129,20 +129,31 @@ function pgds_arrange_admin_menu() {
 
 	if ( 'qtv' === $role ) {
 		$placed = array( 'pgds-newsroom', 'pgds-articles', 'edit-comments.php', 'edit.php?post_type=pgds_teaching', 'pgds-members', 'profile.php', 'edit.php', 'index.php' );
+		// Every other top-level screen (core and plugins) moves under "Kỹ thuật (wp-admin)".
+		$native = array();
+		foreach ( $menu as $item ) {
+			$slug = (string) ( $item[2] ?? '' );
+			if ( '' === $slug || in_array( $slug, $placed, true ) || false !== strpos( (string) ( $item[4] ?? '' ), 'wp-menu-separator' ) ) {
+				continue;
+			}
+			$native[ $slug ] = $item;
+		}
 		if ( isset( $byslug['index.php'] ) ) {
 			$technical     = $byslug['index.php'];
 			$technical[0]  = 'Kỹ thuật (wp-admin)';
 			$technical[4] .= ' pgds-menu-tech';
 			$ordered[]     = $technical;
-		}
-		// Native screens stay reachable; shell.css shows them only outside the PGDS pages.
-		foreach ( $menu as $item ) {
-			$slug = $item[2] ?? '';
-			if ( in_array( $slug, $placed, true ) || false !== strpos( (string) ( $item[4] ?? '' ), 'wp-menu-separator' ) ) {
-				continue;
+
+			$groups = pgds_shell_native_groups( $native, (array) $submenu );
+			pgds_shell_native_registry( $groups );
+			// The first entry carries the parent link (the native Dashboard) and is hidden by CSS, as under "Bài viết".
+			$entries = array( array( 'Kỹ thuật (wp-admin)', 'read', 'index.php', 'Kỹ thuật (wp-admin)' ) );
+			foreach ( $groups as $group ) {
+				$entries[] = array( esc_html( $group['label'] ), $group['cap'], $group['url'], $group['label'], 'pgds-native-item' );
 			}
-			$item[4]   = ( $item[4] ?? '' ) . ' pgds-native';
-			$ordered[] = $item;
+			// Kept last, so WordPress still finds each screen's own native parent before this list.
+			unset( $submenu['index.php'] );
+			$submenu['index.php'] = $entries;
 		}
 	} else {
 		foreach ( array_keys( (array) $submenu ) as $parent ) {
@@ -193,6 +204,198 @@ function pgds_arrange_admin_menu() {
 add_action( 'admin_menu', 'pgds_arrange_admin_menu', 1000 );
 
 /**
+ * Link of a native menu entry, resolved the way WordPress's menu output resolves it.
+ *
+ * @param string $slug   Menu slug (a file, a file with a query, or a plugin page).
+ * @param string $parent Parent slug for a sub-page, '' for a top-level item.
+ * @return string Relative admin URL.
+ */
+function pgds_shell_native_url( $slug, $parent = '' ) {
+	if ( '' === $parent ) {
+		return get_plugin_page_hook( $slug, 'admin.php' ) ? add_query_arg( 'page', $slug, 'admin.php' ) : $slug;
+	}
+	if ( ! get_plugin_page_hook( $slug, $parent ) ) {
+		return $slug;
+	}
+	$file = explode( '?', $parent )[0];
+
+	return 'admin.php' !== $file && file_exists( ABSPATH . 'wp-admin/' . $file ) ? add_query_arg( 'page', $slug, $parent ) : add_query_arg( 'page', $slug, 'admin.php' );
+}
+
+/**
+ * Plain label of a native menu entry, without the count bubbles WordPress appends.
+ *
+ * @param string $label Menu title (may hold HTML).
+ * @return string
+ */
+function pgds_shell_menu_label( $label ) {
+	$label = (string) $label;
+	$text  = trim( wp_strip_all_tags( (string) preg_replace( '/<span\b.*$/s', '', $label ) ) );
+
+	return '' !== $text ? $text : trim( wp_strip_all_tags( $label ) );
+}
+
+/**
+ * The native top-level screens QTV reaches through "Kỹ thuật (wp-admin)", with their own pages.
+ *
+ * @param array $native  Top-level menu items keyed by slug.
+ * @param array $submenu The global sub-menu.
+ * @return array<string,array{label:string,cap:string,url:string,children:array}>
+ */
+function pgds_shell_native_groups( array $native, array $submenu ) {
+	$groups = array();
+	foreach ( $native as $slug => $item ) {
+		$children = array();
+		foreach ( (array) ( $submenu[ $slug ] ?? array() ) as $entry ) {
+			if ( empty( $entry[2] ) ) {
+				continue;
+			}
+			$relative   = pgds_shell_native_url( (string) $entry[2], $slug );
+			$children[] = array(
+				'slug'  => (string) $entry[2],
+				'label' => pgds_shell_menu_label( $entry[0] ?? '' ),
+				'cap'   => (string) ( $entry[1] ?? 'manage_options' ),
+				'rel'   => $relative,
+				// Absolute, so the string differs from the parent entry's relative link to the same page
+				// (WordPress marks the current entry by comparing these strings).
+				'url'   => esc_url( admin_url( $relative ) ),
+			);
+		}
+		// Like WordPress, a parent with pages links to its first page.
+		$url             = $children ? esc_url( get_plugin_page_hook( $children[0]['slug'], $slug ) ? add_query_arg( 'page', $children[0]['slug'], 'admin.php' ) : $children[0]['slug'] ) : esc_url( pgds_shell_native_url( $slug ) );
+		$groups[ $slug ] = array(
+			'label'    => pgds_shell_menu_label( $item[0] ?? $slug ),
+			'cap'      => (string) ( $item[1] ?? 'manage_options' ),
+			'url'      => $url,
+			'children' => $children,
+		);
+	}
+
+	return $groups;
+}
+
+/**
+ * Native screens listed under "Kỹ thuật (wp-admin)" for this request (set while the menu is built).
+ *
+ * @param array|null $groups Groups to store; null to read.
+ * @return array
+ */
+function pgds_shell_native_registry( $groups = null ) {
+	static $store = array();
+	if ( is_array( $groups ) ) {
+		$store = $groups;
+	}
+
+	return $store;
+}
+
+/**
+ * Native group of the current screen, once the menu has been rendered open on it.
+ *
+ * @param string|null $group Group slug to store; null to read.
+ * @return string
+ */
+function pgds_shell_native_current( $group = null ) {
+	static $current = '';
+	if ( null !== $group ) {
+		$current = (string) $group;
+	}
+
+	return $current;
+}
+
+/**
+ * Pages of a native group shown one level deeper (none when its only page repeats the parent link).
+ *
+ * @param string $group Native top-level slug.
+ * @return array
+ */
+function pgds_shell_native_children( $group ) {
+	$groups   = pgds_shell_native_registry();
+	$children = $groups[ $group ]['children'] ?? array();
+	if ( 1 === count( $children ) && esc_url( $children[0]['rel'] ) === $groups[ $group ]['url'] ) {
+		return array();
+	}
+
+	return $children;
+}
+
+/**
+ * Open "Kỹ thuật (wp-admin)" on a native screen: mark the group and list its own pages one level deeper.
+ *
+ * @param string $group Native top-level slug of the current screen.
+ */
+function pgds_shell_open_native_group( $group ) {
+	global $menu, $submenu;
+
+	$groups = pgds_shell_native_registry();
+	if ( ! isset( $groups[ $group ], $submenu['index.php'] ) || pgds_shell_native_current() === $group ) {
+		return;
+	}
+	pgds_shell_native_current( $group );
+
+	/*
+	 * menu-header.php runs get_admin_page_parent() after this filter, and it walks $submenu again: on a screen
+	 * such as themes.php (no post type) it finds the group's own sub-menu first and resets $parent_file to
+	 * "themes.php". Mapping the group to "index.php" (what WordPress does for renamed parents) keeps
+	 * "Kỹ thuật" current. Access checks ran before the menu, so this changes the highlight only.
+	 */
+	$GLOBALS['_wp_real_parent_file'][ $group ] = 'index.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- see above.
+
+	foreach ( (array) $menu as $index => $item ) {
+		if ( 'index.php' === ( $item[2] ?? '' ) && false === strpos( (string) ( $item[4] ?? '' ), 'pgds-tech-open' ) ) {
+			$menu[ $index ][4] = ( $item[4] ?? '' ) . ' pgds-tech-open';
+		}
+	}
+
+	// A single page that only repeats its parent adds nothing.
+	$children = pgds_shell_native_children( $group );
+
+	$entries = array();
+	foreach ( $submenu['index.php'] as $entry ) {
+		$is_group  = 'pgds-native-item' === ( $entry[4] ?? '' ) && $entry[2] === $groups[ $group ]['url'];
+		$entry[4]  = $is_group && $children ? 'pgds-native-item pgds-native-open' : ( $entry[4] ?? '' );
+		$entries[] = $entry;
+		if ( ! $is_group ) {
+			continue;
+		}
+		$last = count( $children ) - 1;
+		foreach ( $children as $position => $child ) {
+			$class     = 'pgds-sub-2' . ( 0 === $position ? ' pgds-sub-2-first' : '' ) . ( $last === $position ? ' pgds-sub-2-last' : '' );
+			$entries[] = array( esc_html( $child['label'] ), $child['cap'], $child['url'], $child['label'], $class );
+		}
+	}
+	$submenu['index.php'] = $entries;
+}
+
+/**
+ * Sub-menu entry of the current native screen under "Kỹ thuật (wp-admin)".
+ *
+ * @param string|null $submenu_file Sub-menu slug WordPress computed.
+ * @return string|null
+ */
+function pgds_shell_native_submenu_file( $submenu_file ) {
+	global $pagenow, $typenow, $plugin_page;
+
+	$groups = pgds_shell_native_registry();
+	$group  = pgds_shell_native_current();
+	if ( '' === $group || ! isset( $groups[ $group ] ) ) {
+		return $submenu_file;
+	}
+
+	$candidates = array_filter( array( (string) $submenu_file, (string) $plugin_page, $typenow ? $pagenow . '?post_type=' . $typenow : '', (string) $pagenow ) );
+	foreach ( $candidates as $candidate ) {
+		foreach ( pgds_shell_native_children( $group ) as $child ) {
+			if ( $child['slug'] === $candidate ) {
+				return $child['url'];
+			}
+		}
+	}
+
+	return $groups[ $group ]['url'];
+}
+
+/**
  * Current display status on the article list (the role's default queue when absent).
  *
  * @return string
@@ -211,13 +414,21 @@ function pgds_current_status_tab() {
  * @return string
  */
 function pgds_shell_parent_file( $parent_file ) {
-	global $pagenow, $typenow;
+	global $pagenow, $typenow, $plugin_page;
 
 	if ( in_array( $pagenow, array( 'post.php', 'post-new.php' ), true ) && 'post' === $typenow ) {
 		return 'pgds-articles';
 	}
 	if ( 'profile.php' === $pagenow ) {
 		return 'profile.php';
+	}
+
+	// QTV on a native screen: "Kỹ thuật (wp-admin)" is the current item and opens on the screen's group.
+	$groups = pgds_shell_native_registry();
+	$group  = isset( $groups[ (string) $parent_file ] ) ? (string) $parent_file : ( $plugin_page && isset( $groups[ $plugin_page ] ) ? (string) $plugin_page : '' );
+	if ( '' !== $group ) {
+		pgds_shell_open_native_group( $group );
+		return 'index.php';
 	}
 
 	return $parent_file;
@@ -239,6 +450,9 @@ function pgds_shell_submenu_file( $submenu_file, $parent_file ) {
 	}
 	if ( 'profile.php' === $parent_file ) {
 		return 'profile.php';
+	}
+	if ( 'index.php' === $parent_file ) {
+		return pgds_shell_native_submenu_file( $submenu_file );
 	}
 
 	return $submenu_file;
@@ -520,7 +734,6 @@ function pgds_render_topbar() {
 	}
 
 	global $plugin_page;
-	$unread  = max( 0, (int) apply_filters( 'pgds_unread_notification_count', 0, get_current_user_id() ) );
 	$on_list = 'pgds-articles' === $plugin_page;
 	?>
 	<header class="pgds-topbar">
@@ -534,10 +747,7 @@ function pgds_render_topbar() {
 			</form>
 		<?php endif; ?>
 		<div class="pgds-grow"></div>
-		<a class="pgds-icon-btn pgds-bell" href="<?php echo esc_url( admin_url( 'admin.php?page=pgds-newsroom' ) ); ?>" aria-label="<?php echo esc_attr( sprintf( 'Thông báo: %d chưa đọc', $unread ) ); ?>">
-			<?php echo pgds_shell_icon( 'bell' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?>
-			<?php if ( $unread ) : ?><span class="pgds-dot" aria-hidden="true"></span><?php endif; ?>
-		</a>
+		<?php pgds_render_locale_switch(); ?>
 		<?php if ( current_user_can( 'edit_posts' ) ) : ?>
 			<button type="button" class="pgds-btn pgds-btn-primary pgds-new-btn" aria-haspopup="dialog" aria-controls="pgds-new-dialog"><?php echo pgds_shell_icon( 'plus', 16 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?> Viết bài</button>
 		<?php endif; ?>
@@ -565,6 +775,11 @@ add_action( 'in_admin_header', 'pgds_render_topbar' );
 
 /**
  * Account block at the bottom of the sidebar.
+ *
+ * WordPress prints this hook just before closing `<ul id="adminmenu">`. The block closes the list
+ * first and opens an empty, hidden one for WordPress's own `</ul>`, so it sits in #adminmenuwrap
+ * after the scrolling list and stays in view however long the list is. It runs last so items other
+ * code adds on this hook stay inside the list.
  */
 function pgds_render_menu_account() {
 	$user  = wp_get_current_user();
@@ -578,14 +793,77 @@ function pgds_render_menu_account() {
 	foreach ( array_slice( (array) $words, -2 ) as $word ) {
 		$short .= mb_strtoupper( mb_substr( $word, 0, 1 ) );
 	}
+	echo '</ul>';
 	printf(
-		'<li class="pgds-me" aria-hidden="false"><span class="pgds-avatar" aria-hidden="true">%1$s</span><span class="pgds-me__text"><span class="pgds-me__name">%2$s</span><span class="pgds-me__role">%3$s</span></span></li>',
+		'<div class="pgds-me"><span class="pgds-avatar" aria-hidden="true">%1$s</span><span class="pgds-me__text"><span class="pgds-me__name">%2$s</span><span class="pgds-me__role">%3$s</span></span>',
 		esc_html( $short ),
 		esc_html( $user->display_name ),
 		esc_html( $roles[ pgds_user_workflow_role() ] )
 	);
+	echo '</div><ul class="pgds-menu-end" hidden>';
 }
-add_action( 'adminmenu', 'pgds_render_menu_account' );
+add_action( 'adminmenu', 'pgds_render_menu_account', PHP_INT_MAX );
+
+/**
+ * Interface language switch in the topbar (A11): a compact VI / EN segmented control that posts to
+ * admin-post.php and comes back to the same screen.
+ */
+function pgds_render_locale_switch() {
+	$english = 'en_US' === get_user_meta( get_current_user_id(), 'locale', true );
+	$back    = isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
+	?>
+	<form class="pgds-locale" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" role="group" aria-label="Ngôn ngữ giao diện WordPress">
+		<input type="hidden" name="action" value="pgds_set_locale">
+		<input type="hidden" name="redirect_to" value="<?php echo esc_attr( $back ); ?>">
+		<?php wp_nonce_field( 'pgds_set_locale', '_wpnonce', false ); ?>
+		<button type="submit" class="pgds-locale__opt" name="pgds_locale" value="" lang="vi" aria-label="Tiếng Việt" title="Tiếng Việt" aria-pressed="<?php echo $english ? 'false' : 'true'; ?>">VI</button>
+		<button type="submit" class="pgds-locale__opt" name="pgds_locale" value="en_US" lang="en" aria-label="English" title="English" aria-pressed="<?php echo $english ? 'true' : 'false'; ?>">EN</button>
+	</form>
+	<?php
+}
+
+/**
+ * Apply an interface-language request: '' follows the site language (Vietnamese), 'en_US' is English.
+ *
+ * Only WordPress core and plugin strings change; PGDS's own strings are Vietnamese in both modes.
+ *
+ * @param array $request Unslashed request fields (_wpnonce, pgds_locale, redirect_to).
+ * @param int   $user_id Current user.
+ * @return string|WP_Error Where to send the user back to.
+ */
+function pgds_shell_apply_locale_request( array $request, $user_id ) {
+	$nonce = isset( $request['_wpnonce'] ) && is_string( $request['_wpnonce'] ) ? $request['_wpnonce'] : '';
+	if ( ! $user_id || ! wp_verify_nonce( $nonce, 'pgds_set_locale' ) ) {
+		return new WP_Error( 'pgds_locale_nonce', 'Liên kết đã hết hạn. Hãy tải lại trang và thử lại.', array( 'status' => 403 ) );
+	}
+	if ( ! user_can( $user_id, 'read' ) ) {
+		return new WP_Error( 'pgds_locale_cap', 'Không có quyền đổi ngôn ngữ.', array( 'status' => 403 ) );
+	}
+	$locale = isset( $request['pgds_locale'] ) && is_string( $request['pgds_locale'] ) ? $request['pgds_locale'] : '';
+	if ( ! in_array( $locale, array( '', 'en_US' ), true ) ) {
+		return new WP_Error( 'pgds_locale_value', 'Ngôn ngữ không hợp lệ.', array( 'status' => 400 ) );
+	}
+	update_user_meta( $user_id, 'locale', $locale );
+
+	$fallback = admin_url( 'admin.php?page=pgds-newsroom' );
+	$back     = isset( $request['redirect_to'] ) && is_string( $request['redirect_to'] ) ? trim( $request['redirect_to'] ) : '';
+
+	return '' === $back ? $fallback : wp_validate_redirect( $back, $fallback );
+}
+
+/**
+ * admin-post.php?action=pgds_set_locale: switch the current user's interface language, then go back.
+ */
+function pgds_handle_set_locale() {
+	// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in pgds_shell_apply_locale_request().
+	$result = pgds_shell_apply_locale_request( wp_unslash( $_POST ), get_current_user_id() );
+	if ( is_wp_error( $result ) ) {
+		wp_die( esc_html( $result->get_error_message() ), esc_html( 'Không đổi được ngôn ngữ' ), array( 'response' => (int) ( $result->get_error_data()['status'] ?? 403 ) ) );
+	}
+	wp_safe_redirect( $result );
+	exit;
+}
+add_action( 'admin_post_pgds_set_locale', 'pgds_handle_set_locale' );
 
 /**
  * Body class so the shell styles apply only where it is active.

@@ -31,6 +31,9 @@ if ! $WP core is-installed 2>/dev/null; then
 fi
 
 echo "==> Setting Vietnamese language and pretty permalinks..."
+# The CMS is Vietnamese: core language pack, then the pack of each installed plugin when one exists.
+# Each user may still switch WordPress's own strings to English from the sidebar account block.
+$WP language core install vi --activate || echo "  WARNING: Vietnamese core language pack not installed (no network?); WordPress stays in English."
 $WP option update blogname "Phật giáo và Đời sống"
 $WP option update blogdescription "Tin tức, đời sống và văn hóa Phật giáo"
 $WP rewrite structure '/%postname%/' --hard
@@ -39,6 +42,9 @@ $WP option update timezone_string 'Asia/Ho_Chi_Minh'
 echo "==> Installing the required plugin (Redis object cache)..."
 $WP plugin install redis-cache --activate || echo "  (skipped if no network is available)"
 $WP redis enable 2>/dev/null || echo "  (redis enable skipped)"
+
+echo "==> Installing Vietnamese language packs for the installed plugins (when available)..."
+$WP language plugin install --all vi || echo "  WARNING: some plugin language packs are unavailable."
 
 echo "==> Activating the pgds theme (which reconciles 10 canonical categories)..."
 $WP theme activate pgds
