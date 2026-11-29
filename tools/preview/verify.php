@@ -659,12 +659,15 @@ foreach ( $category_route_slugs as $slug ) {
 	$response = is_wp_error( $url ) ? $url : $fetch( $url );
 	$markup   = is_wp_error( $response ) ? '' : (string) wp_remote_retrieve_body( $response );
 	$has_child_navigation = in_array( $slug, array( 'song-an-lanh', 'am-thuc-chay', 'loi-song-xanh', 'media', 'video', 'emagazine' ), true );
+	$page_one_items       = substr_count( $markup, 'class="pgds-list__item"' );
 	if (
 		is_wp_error( $response ) ||
 		200 !== (int) wp_remote_retrieve_response_code( $response ) ||
 		1 !== substr_count( $markup, 'class="pgds-category-hero__lead"' ) ||
 		4 !== substr_count( $markup, 'class="pgds-category-hero__card"' ) ||
-		6 !== substr_count( $markup, 'class="pgds-list__item"' ) ||
+		// The list starts after the five hero posts and holds up to posts_per_page items.
+		$page_one_items < 1 ||
+		$page_one_items > max( 1, (int) get_option( 'posts_per_page' ) ) ||
 		( $has_child_navigation ? 2 : 0 ) !== substr_count( $markup, 'class="pgds-category__separator"' )
 	) {
 		WP_CLI::warning( sprintf( 'Category page-one contract failed for %s.', $slug ) );
@@ -677,7 +680,8 @@ foreach ( $category_route_slugs as $slug ) {
 	if (
 		is_wp_error( $page_two_response ) ||
 		200 !== (int) wp_remote_retrieve_response_code( $page_two_response ) ||
-		false !== strpos( $page_two_markup, 'class="pgds-category-hero"' ) ||
+		// The hero (the category's five newest posts) stays on every page.
+		1 !== substr_count( $page_two_markup, 'class="pgds-category-hero__lead"' ) ||
 		0 === substr_count( $page_two_markup, 'class="pgds-list__item"' ) ||
 		false === strpos( $page_two_markup, 'aria-current="page"' )
 	) {

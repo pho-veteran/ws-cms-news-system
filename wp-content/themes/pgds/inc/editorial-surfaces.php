@@ -209,11 +209,20 @@ function pgds_editorial_term_ids( array $slugs ) {
 }
 
 function pgds_category_archive_primary_where( $where, $query ) {
-	if ( is_admin() || ! $query->is_main_query() || ! $query->is_category() ) {
+	if ( is_admin() ) {
 		return $where;
 	}
 
-	$term = $query->get_queried_object();
+	// The category hero runs a secondary query that must filter exactly like the archive.
+	$hero_term_id = (int) $query->get( 'pgds_category_hero' );
+	if ( $hero_term_id ) {
+		$term = get_term( $hero_term_id, 'category' );
+	} elseif ( $query->is_main_query() && $query->is_category() ) {
+		$term = $query->get_queried_object();
+	} else {
+		return $where;
+	}
+
 	if ( ! $term instanceof WP_Term ) {
 		return $where;
 	}
@@ -229,6 +238,82 @@ function pgds_category_archive_primary_where( $where, $query ) {
 	return $where . ' AND NOT (' . pgds_editorial_valid_pair_sql( $other_primary_ids ) . ')';
 }
 add_filter( 'posts_where', 'pgds_category_archive_primary_where', 10, 2 );
+
+/**
+ * Number of newest posts shown in the category hero on every archive page.
+ */
+const PGDS_CATEGORY_HERO_COUNT = 5;
+
+/**
+ * Whether a query is the reader-facing category archive list.
+ *
+ * @param WP_Query $query Query.
+ * @return bool
+ */
+function pgds_is_category_archive_list_query( $query ) {
+	return ! is_admin() && $query instanceof WP_Query && $query->is_main_query() && $query->is_category() && ! $query->is_feed();
+}
+
+/**
+ * Start the category list after the hero posts on every page.
+ *
+ * Page 1 lists posts 6..(5 + ppp), page n the next ppp posts. The hero is queried
+ * separately (pgds_category_hero_posts()), so it stays the same on every page.
+ *
+ * @param WP_Query $query Query.
+ */
+function pgds_category_archive_offset( $query ) {
+	if ( ! pgds_is_category_archive_list_query( $query ) ) {
+		return;
+	}
+
+	$per_page = max( 1, (int) get_option( 'posts_per_page' ) );
+	$paged    = max( 1, (int) $query->get( 'paged' ) );
+	$query->set( 'posts_per_page', $per_page );
+	$query->set( 'offset', PGDS_CATEGORY_HERO_COUNT + ( $paged - 1 ) * $per_page );
+}
+add_action( 'pre_get_posts', 'pgds_category_archive_offset' );
+
+/**
+ * Leave the hero posts out of the list count so max_num_pages matches the offset.
+ *
+ * @param int      $found_posts Found posts.
+ * @param WP_Query $query       Query.
+ * @return int
+ */
+function pgds_category_archive_found_posts( $found_posts, $query ) {
+	if ( ! pgds_is_category_archive_list_query( $query ) ) {
+		return $found_posts;
+	}
+
+	return max( 0, (int) $found_posts - PGDS_CATEGORY_HERO_COUNT );
+}
+add_filter( 'found_posts', 'pgds_category_archive_found_posts', 10, 2 );
+
+/**
+ * The category's newest posts for the hero, filtered like the archive list.
+ *
+ * @param WP_Term $term Category.
+ * @return WP_Post[]
+ */
+function pgds_category_hero_posts( $term ) {
+	if ( ! $term instanceof WP_Term ) {
+		return array();
+	}
+
+	$query = new WP_Query(
+		array(
+			'post_type'           => 'post',
+			'cat'                 => (int) $term->term_id,
+			'posts_per_page'      => PGDS_CATEGORY_HERO_COUNT,
+			'ignore_sticky_posts' => true,
+			'no_found_rows'       => true,
+			'pgds_category_hero'  => (int) $term->term_id,
+		)
+	);
+
+	return $query->posts;
+}
 
 function pgds_prevent_editorial_category_fallback( $data, $postarr ) {
 	static $clear_default = null;
@@ -261,6 +346,134 @@ function pgds_prevent_editorial_category_fallback( $data, $postarr ) {
 	return $data;
 }
 add_filter( 'wp_insert_post_data', 'pgds_prevent_editorial_category_fallback', PHP_INT_MAX, 2 );
+
+/*
+ * Default-category leak.
+ *
+ * `tin-phat-su` is the site's default_category, so core attaches it to any post saved
+ * without categories. The block editor then keeps that term in its edited state and sends
+ * it back with the next save, next to the primary the editor picked, so the article also
+ * shows up in "Tin Phật sự". The rule below: when a post has a valid primary outside the
+ * default branch, the default category is removed on every save unless an editor
+ * explicitly ticked it (recorded in _pgds_default_cat_explicit).
+ */
+
+/**
+ * Whether a term is the default category or one of its descendants.
+ *
+ * @param int $term_id    Category term ID.
+ * @param int $default_id Default category term ID.
+ * @return bool
+ */
+function pgds_is_default_category_branch( $term_id, $default_id ) {
+	$term_id    = (int) $term_id;
+	$default_id = (int) $default_id;
+	if ( ! $term_id || ! $default_id ) {
+		return false;
+	}
+
+	return $term_id === $default_id || term_is_ancestor_of( $default_id, $term_id, 'category' );
+}
+
+/**
+ * Record whether the default category was chosen by an editor or added by core.
+ *
+ * Core's fallback writes exactly the default term. An editor choice adds the default term
+ * next to at least one other category. Removing the default term clears the record.
+ *
+ * @param int    $object_id  Object ID.
+ * @param array  $terms      Requested terms.
+ * @param array  $tt_ids     New term taxonomy IDs.
+ * @param string $taxonomy   Taxonomy.
+ * @param bool   $append     Whether terms were appended.
+ * @param array  $old_tt_ids Previous term taxonomy IDs.
+ */
+function pgds_track_default_category_choice( $object_id, $terms, $tt_ids, $taxonomy, $append, $old_tt_ids ) {
+	unset( $terms );
+	if ( 'category' !== $taxonomy || 'post' !== get_post_type( $object_id ) ) {
+		return;
+	}
+
+	$default = get_term( (int) get_option( 'default_category' ), 'category' );
+	if ( ! $default instanceof WP_Term ) {
+		return;
+	}
+
+	$default_tt = (int) $default->term_taxonomy_id;
+	$new_tt     = array_map( 'intval', (array) $tt_ids );
+	$old_tt     = array_map( 'intval', (array) $old_tt_ids );
+	$all_tt     = $append ? array_unique( array_merge( $old_tt, $new_tt ) ) : $new_tt;
+
+	if ( ! in_array( $default_tt, $all_tt, true ) ) {
+		delete_post_meta( $object_id, '_pgds_default_cat_explicit' );
+		return;
+	}
+
+	if ( ! in_array( $default_tt, $old_tt, true ) && count( $all_tt ) > 1 ) {
+		update_post_meta( $object_id, '_pgds_default_cat_explicit', 1 );
+	}
+}
+add_action( 'set_object_terms', 'pgds_track_default_category_choice', 5, 6 );
+
+/**
+ * Whether the post carries the default category only because of core's fallback.
+ *
+ * @param int  $post_id      Post ID.
+ * @param bool $respect_choice Whether an explicit editor choice keeps the term.
+ * @return bool
+ */
+function pgds_has_default_category_leak( $post_id, $respect_choice = true ) {
+	$post_id    = absint( $post_id );
+	$default_id = (int) get_option( 'default_category' );
+	if ( ! $post_id || ! $default_id || 'post' !== get_post_type( $post_id ) ) {
+		return false;
+	}
+
+	$assigned = wp_get_post_categories( $post_id, array( 'fields' => 'ids' ) );
+	$assigned = is_array( $assigned ) ? array_map( 'intval', $assigned ) : array();
+	if ( ! in_array( $default_id, $assigned, true ) ) {
+		return false;
+	}
+
+	$primary_id = pgds_validate_primary_category_id( get_post_meta( $post_id, '_pgds_primary_cat', true ), $post_id, $assigned );
+	if ( ! $primary_id || pgds_is_default_category_branch( $primary_id, $default_id ) ) {
+		return false;
+	}
+
+	return ! ( $respect_choice && get_post_meta( $post_id, '_pgds_default_cat_explicit', true ) );
+}
+
+/**
+ * Remove a leaked default category from a post. Other secondary categories stay.
+ *
+ * @param int $post_id Post ID.
+ * @return bool True when the term was removed.
+ */
+function pgds_remove_default_category_leak( $post_id ) {
+	if ( pgds_category_migration_context() || ! pgds_has_default_category_leak( $post_id ) ) {
+		return false;
+	}
+
+	$removed = wp_remove_object_terms( $post_id, (int) get_option( 'default_category' ), 'category' );
+	clean_object_term_cache( $post_id, 'post' );
+
+	return true === $removed;
+}
+
+/**
+ * Save-path hook: runs after the meta box, REST meta and term writes.
+ *
+ * @param int $post_id Post ID.
+ */
+function pgds_strip_default_category_after_save( $post_id ) {
+	$post_id = $post_id instanceof WP_Post ? $post_id->ID : $post_id;
+	if ( wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) ) {
+		return;
+	}
+	pgds_remove_default_category_leak( $post_id );
+}
+add_action( 'rest_after_insert_post', 'pgds_strip_default_category_after_save', 30, 1 );
+add_action( 'wp_after_insert_post', 'pgds_strip_default_category_after_save', 30, 1 );
 
 /**
  * Read the allowlisted surface carried by the current admin request.
@@ -422,6 +635,9 @@ function pgds_apply_editorial_classification( $post_id, $surface, $article_slug 
 
 		return new WP_Error( 'pgds_classification_write_failed' );
 	}
+
+	// Keeping old categories as secondaries must not keep core's default-category fallback.
+	pgds_remove_default_category_leak( $post_id );
 
 	return (int) $target->term_id;
 }
