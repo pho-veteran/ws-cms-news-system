@@ -9,9 +9,9 @@ and `PROPOSAL_02`.
 > `3.1.122.66`. Set `compute_backend = "lightsail"` and re-apply once AWS Support
 > lifts the cap. Full rationale and the cost delta: `infra/terraform/README.md`.
 >
-> **No application backup or recovery point.** As of 2026-09-06, the running EC2 origin
-> and its attached root volume are the only application copy. Loss or corruption is
-> unrecoverable; rebuild the system and reseed its content.
+> **Daily snapshots, kept one week.** Once `infra/terraform/main/backup.tf` is applied,
+> Amazon Data Lifecycle Manager snapshots the origin's volume every day at 02:00 (Vietnam)
+> and keeps the last 7. Restore steps: section 4. Until that apply, there is no backup.
 
 ## 1. Deploy the first-party runtime
 
@@ -69,11 +69,49 @@ is not purged from the edge by this path. Only a deploy purges Cloudflare.
 
 ## 4. Application data durability
 
-**As of 2026-09-06, production intentionally has no application backup or recovery point.**
-The running EC2 origin and its attached root volume are the only application copy. Loss or
-corruption of that copy is unrecoverable and requires rebuilding the system and reseeding its
-content. Do not represent the Elastic IP, Terraform state, release history, or an EC2 volume
-as an application recovery mechanism.
+**Daily EBS snapshots, kept for 7 days** (`infra/terraform/main/backup.tf`, applied 2026-11-29
+as policy `policy-09713346a7171377e`). The DLM resources were applied with `-target`, and the
+instance's `Backup = pgds-daily` tag was set with `aws ec2 create-tags`, because a full plan
+currently fails on a pre-existing check (the rendered `user_data` exceeds 16 KB); the tag in
+`ec2.tf` matches, so the next full apply has nothing to change. Amazon Data Lifecycle Manager
+snapshots every
+volume of the instance tagged `Backup = pgds-daily` once a day at 19:00 UTC (02:00 in Vietnam)
+and deletes the oldest beyond 7. Nothing runs on the instance, so backups cost the t4g origin
+no CPU or memory. DLM is free; only snapshot storage is billed, and snapshots are
+incremental, so a week costs roughly the used disk (about 5–7 GB) at the standard snapshot
+rate, well under 1 USD a month.
+
+The snapshots are crash-consistent (like a power cut); MariaDB's InnoDB recovers on start.
+They protect against loss of the instance or volume and against bad changes up to a week old.
+They live in the same account and Region, so they do not protect against losing the account.
+
+Check that they run:
+
+```bash
+aws ec2 describe-snapshots --owner-ids self --region ap-southeast-1 \
+  --filters Name=tag:SnapshotCreator,Values=pgds-dlm \
+  --query 'Snapshots[].{id:SnapshotId,at:StartTime,state:State}' --output table
+```
+
+Restore one file or the database (the origin keeps running):
+
+1. Create a volume from the chosen snapshot in the instance's AZ (`ap-southeast-1b`):
+   `aws ec2 create-volume --snapshot-id snap-… --availability-zone ap-southeast-1b --volume-type gp3`.
+2. Attach it as a second disk (`aws ec2 attach-volume --volume-id vol-… --instance-id i-047f1e4d31db00df6 --device /dev/sdf`),
+   then on the origin: `lsblk`, `sudo mount -o ro,nouuid /dev/nvme1n1p1 /mnt/restore`.
+3. Copy what you need from `/mnt/restore` (uploads under `/var/www/pgds/wp-content/uploads`).
+   For the database, the files are under `/mnt/restore/var/lib/mysql`; the simplest way back
+   is a full-volume restore below, or start a throwaway MariaDB on a copy of that directory
+   and `mariadb-dump` from it.
+4. Unmount, detach and delete the temporary volume.
+
+Restore the whole origin (downtime of a few minutes):
+
+1. Create a volume from the snapshot in `ap-southeast-1b` (as above).
+2. Stop the instance, detach the current root volume (keep it until the restore is verified),
+   attach the new volume as `/dev/sda1`, start the instance. The Elastic IP stays.
+3. Smoke-check the site and wp-admin, then flush the FastCGI cache and purge Cloudflare as in
+   section 1.
 
 ## 5. Scaling under high traffic (proposal §8.2)
 
@@ -143,6 +181,9 @@ corruption is unrecoverable and requires rebuilding and reseeding.
 
 - Name: **\_\_** | Contact: **\_\_** | Rollback trigger: 5xx above 5% for 5 minutes, or a
   blank page.
+- Rolling back the newsroom admin redesign (EPIC #61), including backups to take before the
+  dev → main merge, data it leaves behind and locked accounts:
+  [`docs/plans/admin-cms-rollback.md`](docs/plans/admin-cms-rollback.md).
 
 ## 10. Handover documents (§14)
 
@@ -152,6 +193,8 @@ corruption is unrecoverable and requires rebuilding and reseeding.
 | Local setup, asset build, running the import | `wp-content/themes/pgds/README.md` |
 | Local stack, and why schema must NOT be verified there | `infra/local/README.md` |
 | One-hour editor training | **`docs/EDITOR_TRAINING.md`** |
+| Newsroom admin guide (PV, BTV, QTV; Vietnamese) | `docs/huongdansudungadmin.md` |
+| Admin redesign rollback checklist | `docs/plans/admin-cms-rollback.md` |
 | Terraform stacks, backends, plan-size cap | `infra/terraform/README.md` |
 | CI/CD gates and required secrets | `.github/workflows/README.md` |
 

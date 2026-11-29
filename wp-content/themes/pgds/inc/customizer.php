@@ -183,7 +183,7 @@ function pgds_editorial_notice() {
 	}
 
 	printf(
-		'<div class="notice notice-warning"><p><strong>%s</strong> %s <a href="%s">%s</a></p></div>',
+		'<div class="notice notice-warning pgds-notice"><p><strong>%s</strong> %s <a href="%s">%s</a></p></div>',
 		esc_html__( 'pgds:', 'pgds' ),
 		esc_html__( 'Thông tin pháp lý ở chân trang chưa được điền. Đây là điều kiện bắt buộc trước khi phát hành (Nghị định 72/2013, Luật Báo chí 2016).', 'pgds' ),
 		esc_url( admin_url( 'customize.php?autofocus[section]=pgds_editorial' ) ),

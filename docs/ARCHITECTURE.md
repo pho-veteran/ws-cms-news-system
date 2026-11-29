@@ -27,7 +27,7 @@ restricted staged-release implementation. Facts sourced from the repository carr
 | WordPress | 7.1, theme `pgds` active, 25 posts + 1 page published |
 | Docroot | `/var/www/pgds` (**not** `/var/www/html`) |
 | Terraform state | `s3://pgds-tfstate-334156771769`, key `main/terraform.tfstate` |
-| Application durability | **No application backup or recovery point as of 2026-09-06.** The running EC2 origin and attached root volume are the only application copy; loss or corruption is unrecoverable and requires rebuilding and reseeding. |
+| Application durability | Daily EBS snapshots kept for 7 days (Data Lifecycle Manager, `infra/terraform/main/backup.tf`; restore steps in RUNBOOK.md section 4). Before that policy is applied there is no backup. |
 
 The compute backend is EC2, not Lightsail, because `compute_backend = "ec2"` in
 `infra/terraform/main/terraform.tfvars:8`. The account is capped at the `micro_3_0`
@@ -110,9 +110,9 @@ commented out in `infra/nginx/pgds.conf` and is absent from the live nginx confi
 security group is the only thing standing between the public internet and the origin.
 
 **Single instance, single AZ, accepted SPOF.** No load balancer, no auto-scaling group, no
-RDS, no multi-AZ, and no application backup or recovery point. As of 2026-09-06, the running
-EC2 origin and attached root volume are the only application copy; loss or corruption is
-unrecoverable and requires rebuilding and reseeding. For a six-month site on a $100
+RDS and no multi-AZ. Recovery relies on daily EBS snapshots kept for 7 days (RUNBOOK.md
+section 4); anything older than a week, or the loss of the AWS account, still requires
+rebuilding and reseeding. For a six-month site on a $100
 operational cap, HA is not cost-justified — this is a deliberate trade, not an oversight.
 
 **Media lives on the instance disk.** No S3 media offload: S3 is not in the Bandwidth
@@ -273,9 +273,9 @@ Open items:
 
 ## 6. Application data durability
 
-**As of 2026-09-06, production intentionally has no application backup or recovery point.**
-The running EC2 origin and its attached root volume are the only application copy. Loss or
-corruption is unrecoverable and requires rebuilding the system and reseeding its content.
+**Production keeps daily EBS snapshots for 7 days** (Data Lifecycle Manager, added after
+the 2026-09-06 no-backup decision; RUNBOOK.md section 4). Loss beyond that window, or of the
+AWS account, still requires rebuilding the system and reseeding its content.
 Terraform remote state is retained separately for infrastructure management only and cannot
 recover the application.
 

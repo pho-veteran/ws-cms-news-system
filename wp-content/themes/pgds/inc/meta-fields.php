@@ -1272,6 +1272,7 @@ function pgds_render_meta_box( $post ) {
 		esc_url( pgds_editorial_list_url( $surface ) ),
 		esc_html( $english ? 'Back to Vietnam Buddhism' : 'Quay lại danh sách ' . pgds_editorial_surfaces()[ $surface ]['label'] )
 	);
+	pgds_render_review_controls( $post );
 	pgds_render_classification_control( $post, $surface );
 	if ( 'emagazine' === $surface ) {
 		echo '<div class="notice notice-info inline"><p>';
@@ -1946,7 +1947,7 @@ function pgds_register_teaching_meta() {
 					return user_can( $user_id, 'edit_post', $post_id );
 				}
 
-				return user_can( $user_id, 'edit_posts' );
+				return user_can( $user_id, 'edit_pgds_teachings' );
 			},
 		)
 	);

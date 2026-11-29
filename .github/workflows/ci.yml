@@ -42,6 +42,10 @@ jobs:
           }
           printf '%s\0' "${php_files[@]}" | xargs -0 -n 1 php -l
 
+      # Admin CSS tokens must equal the DESIGN.md frontmatter (docs/plans/cms-visual-parity.md, section 6).
+      - name: Test admin design tokens
+        run: php tools/tests/admin-design-tokens-regression.php
+
   test-release-deploy:
     name: Test release deployment boundary
     runs-on: ubuntu-latest

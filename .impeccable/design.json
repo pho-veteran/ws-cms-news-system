@@ -1,0 +1,241 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-29T01:40:00+07:00",
+  "title": "Design System: Tòa soạn PGDS",
+  "scope": "Newsroom admin only (docs/mockups/cms-admin/: tokens.css holds every token, app.css the components, ui.js PGDS.ladder the progress and stepper, pages.js the shell, dashboard and list, editor.js the editor stand-in; .mock review tools excluded). The public reading site uses its own system in wp-content/themes/pgds/src/scss/_tokens.scss and is not described here. This neutral system replaced the withdrawn 'Sơn mài' lacquer world (seed 24f28eac157f945e); none of its names or values carry forward. The production editor is WordPress's native block editor (docs/plans/admin-cms-redesign.md, sections 2 and 4); every editor-screen component in the mockup is a stand-in for native WordPress UI.",
+  "extensions": {
+    "colorMeta": {
+      "n-0": { "role": "neutral", "displayName": "White", "canonical": "#ffffff", "cssVar": "--n-0 (--bg-surface)", "tonalRamp": ["#18181b", "#27272a", "#3f3f46", "#52525b", "#71717a", "#a1a1aa", "#e4e4e7", "#fafafa"] },
+      "n-25": { "role": "neutral", "displayName": "Row Hover", "canonical": "#fcfcfc", "cssVar": "--n-25", "tonalRamp": ["#18181b", "#27272a", "#3f3f46", "#52525b", "#71717a", "#a1a1aa", "#e4e4e7", "#fafafa"] },
+      "n-50": { "role": "neutral", "displayName": "Off-White Ground", "canonical": "#fafafa", "cssVar": "--n-50 (--bg-app)", "tonalRamp": ["#18181b", "#27272a", "#3f3f46", "#52525b", "#71717a", "#a1a1aa", "#e4e4e7", "#fafafa"] },
+      "n-100": { "role": "neutral", "displayName": "Zinc Wash", "canonical": "#f4f4f5", "cssVar": "--n-100 (--bg-sunken)", "tonalRamp": ["#18181b", "#27272a", "#3f3f46", "#52525b", "#71717a", "#a1a1aa", "#e4e4e7", "#fafafa"] },
+      "n-200": { "role": "neutral", "displayName": "Hairline Zinc", "canonical": "#e4e4e7", "cssVar": "--n-200 (--border)", "tonalRamp": ["#18181b", "#27272a", "#3f3f46", "#52525b", "#71717a", "#a1a1aa", "#e4e4e7", "#fafafa"] },
+      "n-300": { "role": "neutral", "displayName": "Control Border Zinc", "canonical": "#d4d4d8", "cssVar": "--n-300 (--border-strong, --st-trash)", "tonalRamp": ["#18181b", "#27272a", "#3f3f46", "#52525b", "#71717a", "#a1a1aa", "#e4e4e7", "#fafafa"] },
+      "n-400": { "role": "neutral", "displayName": "Mid Zinc", "canonical": "#a1a1aa", "cssVar": "--n-400 (--st-draft)", "tonalRamp": ["#18181b", "#27272a", "#3f3f46", "#52525b", "#71717a", "#a1a1aa", "#e4e4e7", "#fafafa"] },
+      "n-500": { "role": "neutral", "displayName": "Muted Zinc", "canonical": "#71717a", "cssVar": "--n-500 (--text-muted, --text-placeholder)", "tonalRamp": ["#18181b", "#27272a", "#3f3f46", "#52525b", "#71717a", "#a1a1aa", "#e4e4e7", "#fafafa"] },
+      "n-600": { "role": "neutral", "displayName": "Slate Zinc", "canonical": "#52525b", "cssVar": "--n-600", "tonalRamp": ["#18181b", "#27272a", "#3f3f46", "#52525b", "#71717a", "#a1a1aa", "#e4e4e7", "#fafafa"] },
+      "n-700": { "role": "neutral", "displayName": "Graphite", "canonical": "#3f3f46", "cssVar": "--n-700 (--st-unpublished)", "tonalRamp": ["#18181b", "#27272a", "#3f3f46", "#52525b", "#71717a", "#a1a1aa", "#e4e4e7", "#fafafa"] },
+      "n-800": { "role": "neutral", "displayName": "Deep Zinc", "canonical": "#27272a", "cssVar": "--n-800", "tonalRamp": ["#18181b", "#27272a", "#3f3f46", "#52525b", "#71717a", "#a1a1aa", "#e4e4e7", "#fafafa"] },
+      "n-900": { "role": "neutral", "displayName": "Near-Black Zinc", "canonical": "#18181b", "cssVar": "--n-900 (--text)", "tonalRamp": ["#18181b", "#27272a", "#3f3f46", "#52525b", "#71717a", "#a1a1aa", "#e4e4e7", "#fafafa"] },
+      "primary": { "role": "primary", "displayName": "Near-Black Zinc", "canonical": "#18181b", "cssVar": "--primary (= --n-900)", "tonalRamp": ["#18181b", "#27272a", "#3f3f46", "#52525b", "#71717a", "#a1a1aa", "#e4e4e7", "#fafafa"] },
+      "primary-hover": { "role": "primary", "displayName": "Graphite", "canonical": "#3f3f46", "cssVar": "--primary-hover (= --n-700)", "tonalRamp": ["#18181b", "#27272a", "#3f3f46", "#52525b", "#71717a", "#a1a1aa", "#e4e4e7", "#fafafa"] },
+      "on-primary": { "role": "primary", "displayName": "Primary Ink", "canonical": "#fafafa", "cssVar": "--on-primary (app.css writes the literal #fafafa on buttons and #fff elsewhere)", "tonalRamp": ["#18181b", "#27272a", "#3f3f46", "#52525b", "#71717a", "#a1a1aa", "#e4e4e7", "#fafafa"] },
+      "destructive": { "role": "semantic", "displayName": "Signal Red", "canonical": "#dc2626", "cssVar": "--destructive (--st-returned)", "tonalRamp": ["#450a0a", "#991b1b", "#b91c1c", "#dc2626", "#f87171", "#fca5a5", "#fecaca", "#fef2f2"] },
+      "destructive-700": { "role": "semantic", "displayName": "Deep Red", "canonical": "#b91c1c", "cssVar": "--destructive-700", "tonalRamp": ["#450a0a", "#991b1b", "#b91c1c", "#dc2626", "#f87171", "#fca5a5", "#fecaca", "#fef2f2"] },
+      "destructive-200": { "role": "semantic", "displayName": "Red Edge", "canonical": "#fecaca", "cssVar": "--destructive-200", "tonalRamp": ["#450a0a", "#991b1b", "#b91c1c", "#dc2626", "#f87171", "#fca5a5", "#fecaca", "#fef2f2"] },
+      "destructive-50": { "role": "semantic", "displayName": "Red Wash", "canonical": "#fef2f2", "cssVar": "--destructive-50", "tonalRamp": ["#450a0a", "#991b1b", "#b91c1c", "#dc2626", "#f87171", "#fca5a5", "#fecaca", "#fef2f2"] },
+      "success": { "role": "semantic", "displayName": "Publish Green", "canonical": "#16a34a", "cssVar": "--success (--st-publish)", "tonalRamp": ["#052e16", "#166534", "#15803d", "#16a34a", "#4ade80", "#86efac", "#bbf7d0", "#f0fdf4"] },
+      "success-700": { "role": "semantic", "displayName": "Deep Green", "canonical": "#15803d", "cssVar": "--success-700", "tonalRamp": ["#052e16", "#166534", "#15803d", "#16a34a", "#4ade80", "#86efac", "#bbf7d0", "#f0fdf4"] },
+      "success-50": { "role": "semantic", "displayName": "Green Wash", "canonical": "#f0fdf4", "cssVar": "--success-50", "tonalRamp": ["#052e16", "#166534", "#15803d", "#16a34a", "#4ade80", "#86efac", "#bbf7d0", "#f0fdf4"] },
+      "warning": { "role": "semantic", "displayName": "Waiting Amber", "canonical": "#d97706", "cssVar": "--warning (--st-pending)", "tonalRamp": ["#451a03", "#92400e", "#b45309", "#d97706", "#fbbf24", "#fcd34d", "#fde68a", "#fffbeb"] },
+      "warning-200": { "role": "semantic", "displayName": "Amber Edge", "canonical": "#fde68a", "cssVar": "--warning-200", "tonalRamp": ["#451a03", "#92400e", "#b45309", "#d97706", "#fbbf24", "#fcd34d", "#fde68a", "#fffbeb"] },
+      "info": { "role": "semantic", "displayName": "Approved Blue", "canonical": "#2563eb", "cssVar": "--info (--st-ready)", "tonalRamp": ["#172554", "#1e40af", "#1d4ed8", "#2563eb", "#60a5fa", "#93c5fd", "#bfdbfe", "#eff6ff"] },
+      "violet": { "role": "semantic", "displayName": "Scheduled Violet", "canonical": "#7c3aed", "cssVar": "--violet (--st-future)", "tonalRamp": ["#2e1065", "#5b21b6", "#6d28d9", "#7c3aed", "#a78bfa", "#c4b5fd", "#ddd6fe", "#f5f3ff"] },
+      "violet-700": { "role": "semantic", "displayName": "Deep Violet", "canonical": "#5b21b6", "cssVar": "--violet-700", "tonalRamp": ["#2e1065", "#5b21b6", "#6d28d9", "#7c3aed", "#a78bfa", "#c4b5fd", "#ddd6fe", "#f5f3ff"] },
+      "violet-200": { "role": "semantic", "displayName": "Violet Edge", "canonical": "#ddd6fe", "cssVar": "--violet-200", "tonalRamp": ["#2e1065", "#5b21b6", "#6d28d9", "#7c3aed", "#a78bfa", "#c4b5fd", "#ddd6fe", "#f5f3ff"] },
+      "violet-50": { "role": "semantic", "displayName": "Violet Wash", "canonical": "#f5f3ff", "cssVar": "--violet-50", "tonalRamp": ["#2e1065", "#5b21b6", "#6d28d9", "#7c3aed", "#a78bfa", "#c4b5fd", "#ddd6fe", "#f5f3ff"] },
+      "backdrop": { "role": "neutral", "displayName": "Backdrop", "canonical": "rgba(0, 0, 0, .45)", "cssVar": "--backdrop", "tonalRamp": ["rgba(0,0,0,.9)", "rgba(0,0,0,.75)", "rgba(0,0,0,.6)", "rgba(0,0,0,.45)", "rgba(0,0,0,.3)", "rgba(0,0,0,.2)", "rgba(0,0,0,.1)", "rgba(0,0,0,.05)"] }
+    },
+    "typographyMeta": {
+      "canvas-title": { "displayName": "Canvas Title", "purpose": "Article title in the editor canvas stand-in; 28px at ≤860px.", "cssVar": "--fs-canvas-title" },
+      "headline": { "displayName": "Headline", "purpose": "Page titles; on the article list, the current status name.", "cssVar": "--fs-2xl" },
+      "title-dialog": { "displayName": "Title Dialog", "purpose": "Modal and drawer headings.", "cssVar": "--fs-xl" },
+      "title": { "displayName": "Title", "purpose": "Dashboard queue headings and the Thông báo / Lịch xuất bản panel headings; empty states and type cards at the same size.", "cssVar": "--fs-lg" },
+      "canvas-body": { "displayName": "Canvas Body", "purpose": "Paragraph blocks in the editor canvas stand-in (max 720px).", "cssVar": "--fs-canvas, --lh-canvas" },
+      "body": { "displayName": "Body", "purpose": "Default UI text, tabular numerals; list titles at 600, panel section titles at 700, notification text at 1.45 line height.", "cssVar": "--fs-md, --lh-normal" },
+      "body-sm": { "displayName": "Body Small", "purpose": "Field labels, help text, sub-navigation, the progress label row, the stepper, callouts, notification times, panel-heading counts, Lịch xuất bản times.", "cssVar": "--fs-sm" },
+      "label": { "displayName": "Label", "purpose": "Pills, tags, sub-menu counts, sidebar group labels.", "cssVar": "--fs-xs" },
+      "caption": { "displayName": "Caption", "purpose": "Progress captions (PV · BTV · QTV), stepper numbers, thumbnail type badges, the tab count, SEO score cells, block labels.", "cssVar": "none (literal 11px in app.css)" }
+    },
+    "shadows": [
+      { "name": "sh-xs", "value": "0 1px 2px rgba(0, 0, 0, .05)", "purpose": "Button Lift: default, primary and danger buttons only." },
+      { "name": "sh-pop", "value": "0 4px 16px rgba(0, 0, 0, .08), 0 1px 3px rgba(0, 0, 0, .06)", "purpose": "Popover: the block inserter menu (editor stand-in)." },
+      { "name": "sh-modal", "value": "0 20px 50px rgba(0, 0, 0, .18)", "purpose": "Overlay: modal, member drawer, toast, and the navigation drawer while open (≤860px)." },
+      { "name": "focus-ring", "value": "0 0 0 2px #ffffff, 0 0 0 4px #18181b", "purpose": "Every :focus-visible, replacing the outline: a white gap then a near-black ring." },
+      { "name": "progress-outline", "value": "inset 0 0 0 1.5px #18181b", "purpose": "The current progress segment (white fill), the step that holds the article now." },
+      { "name": "stepper-halo", "value": "0 0 0 3px #e4e4e7", "purpose": "The current stepper dot." },
+      { "name": "field-error-halo", "value": "0 0 0 3px #fef2f2", "purpose": "Around an input, textarea or select in error, with a #dc2626 border." },
+      { "name": "selection-ring", "value": "inset 0 0 0 1px #18181b", "purpose": "Type cards on hover and the checked role card, doubling the near-black border." }
+    ],
+    "motion": [
+      { "name": "dur", "value": ".15s", "purpose": "Colour and opacity transitions on buttons, nav items, switches, block labels." },
+      { "name": "ease", "value": "cubic-bezier(.16, 1, .3, 1)", "purpose": "Default easing for state transitions, the drawer slide and the toast entrance." },
+      { "name": "drawer-slide", "value": "transform .2s cubic-bezier(.16, 1, .3, 1), translateX(-100%) → none", "purpose": "The navigation drawer opening and closing at ≤860px." },
+      { "name": "toast-in", "value": "translate(-50%, 8px), opacity .4 → rest over .3s", "purpose": "Toast entrance. All motion is removed under prefers-reduced-motion." }
+    ],
+    "breakpoints": [
+      { "name": "narrow-desktop", "value": "max-width: 1100px" },
+      { "name": "tablet", "value": "max-width: 860px" }
+    ],
+    "sizes": [
+      { "name": "control-h", "value": "36px" },
+      { "name": "control-h-sm", "value": "32px" },
+      { "name": "rail-w", "value": "240px" },
+      { "name": "rail-w-collapsed", "value": "64px" },
+      { "name": "nav-drawer-w", "value": "min(300px, 86vw)" },
+      { "name": "topbar-h", "value": "56px" },
+      { "name": "topbar-search-w", "value": "240px–420px (flex: 0 1 420px; min-width: 240px)" },
+      { "name": "list-search", "value": "flex: 1 1 320px; min-width: 260px" },
+      { "name": "filter-select-min", "value": "170px" },
+      { "name": "panel-w", "value": "360px" },
+      { "name": "canvas-max", "value": "720px" },
+      { "name": "page-max", "value": "1240px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Near-black action button: 'Viết bài', 'Gửi duyệt', dialog confirms, the first row's waiting action.",
+      "html": "<button class=\"ds-btn ds-btn-primary\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 5v14M5 12h14\"/></svg>Viết bài</button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: var(--r-md, 6px); border: 1px solid var(--n-300, #d4d4d8); background: var(--n-0, #fff); color: var(--n-900, #18181b); font: 500 14px/1.43 Inter, system-ui, sans-serif; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.05); transition: background .15s cubic-bezier(.16,1,.3,1), border-color .15s cubic-bezier(.16,1,.3,1); } .ds-btn-primary { background: var(--primary, #18181b); border-color: var(--primary, #18181b); color: var(--on-primary, #fafafa); } .ds-btn-primary:hover { background: var(--primary-hover, #3f3f46); border-color: var(--primary-hover, #3f3f46); } .ds-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #18181b; }"
+    },
+    {
+      "name": "Default Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "White bordered button for secondary actions such as 'Lưu' or 'Sửa bài'.",
+      "html": "<button class=\"ds-btn-default\">Lưu</button> <button class=\"ds-btn-default\" disabled>Đã khóa</button>",
+      "css": ".ds-btn-default { display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border-radius: var(--r-md, 6px); border: 1px solid var(--n-300, #d4d4d8); background: var(--n-0, #fff); color: var(--n-900, #18181b); font: 500 14px/1.43 Inter, system-ui, sans-serif; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.05); transition: background .15s cubic-bezier(.16,1,.3,1); } .ds-btn-default:hover { background: var(--n-100, #f4f4f5); } .ds-btn-default:focus-visible { outline: none; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #18181b; } .ds-btn-default:disabled { opacity: .45; cursor: not-allowed; }"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Returning or destructive actions ('Trả bài…', 'Gỡ bài', 'Khóa'); returning and taking down open a dialog that requires a reason.",
+      "html": "<button class=\"ds-btn-danger\">Trả bài…</button>",
+      "css": ".ds-btn-danger { display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border-radius: var(--r-md, 6px); border: 1px solid var(--destructive-200, #fecaca); background: var(--n-0, #fff); color: var(--destructive, #dc2626); font: 500 14px/1.43 Inter, system-ui, sans-serif; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.05); transition: background .15s cubic-bezier(.16,1,.3,1); } .ds-btn-danger:hover { background: var(--destructive-50, #fef2f2); } .ds-btn-danger:focus-visible { outline: none; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #18181b; }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Borderless muted button for back links, 'Xem trên web' and 'Đánh dấu đã đọc'.",
+      "html": "<button class=\"ds-btn-ghost\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M15 18l-6-6 6-6\"/></svg>Bài viết</button>",
+      "css": ".ds-btn-ghost { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: var(--r-md, 6px); border: 1px solid transparent; background: transparent; color: var(--n-500, #71717a); font: 500 13px/1.43 Inter, system-ui, sans-serif; cursor: pointer; transition: background .15s cubic-bezier(.16,1,.3,1), color .15s cubic-bezier(.16,1,.3,1); } .ds-btn-ghost:hover { background: var(--n-100, #f4f4f5); color: var(--n-900, #18181b); } .ds-btn-ghost:focus-visible { outline: none; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #18181b; }"
+    },
+    {
+      "name": "Topbar",
+      "kind": "nav",
+      "refersTo": "topbar-search",
+      "description": "56px white topbar: menu button (≤860px only, aria-expanded/aria-controls), search 240–420px wide, the bell as a link to Tòa soạn with a computed unread label and a red dot, the near-black 'Viết bài'. At ≤860px the menu button, bell and 'Viết bài' stay on row one and the search takes row two.",
+      "html": "<header class=\"ds-topbar\"><button class=\"ds-icon-btn\" aria-label=\"Mở menu\" aria-expanded=\"false\" aria-controls=\"sidebar\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M4 6h16M4 12h16M4 18h16\"/></svg></button><label class=\"ds-search\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"M20 20l-3.5-3.5\"/></svg><input type=\"search\" placeholder=\"Tìm bài theo tít…\" aria-label=\"Tìm bài\"></label><span class=\"ds-grow\"></span><a class=\"ds-icon-btn\" href=\"#\" aria-label=\"Thông báo: 2 chưa đọc\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8\"/><path d=\"M10 20a2 2 0 0 0 4 0\"/></svg><span class=\"ds-bell-dot\"></span></a><button class=\"ds-topbar-cta\">Viết bài</button></header>",
+      "css": ".ds-topbar { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 20px; background: var(--n-0, #fff); border-bottom: 1px solid var(--n-200, #e4e4e7); font: 400 14px/1.43 Inter, system-ui, sans-serif; } .ds-grow { flex: 1; } .ds-icon-btn { position: relative; width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid transparent; border-radius: var(--r-md, 6px); background: transparent; color: var(--n-500, #71717a); cursor: pointer; } .ds-icon-btn:hover { background: var(--n-100, #f4f4f5); color: var(--n-900, #18181b); } .ds-icon-btn:focus-visible, .ds-search input:focus-visible, .ds-topbar-cta:focus-visible { outline: none; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #18181b; } .ds-bell-dot { position: absolute; top: 7px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--destructive, #dc2626); border: 2px solid #fff; } .ds-search { position: relative; flex: 0 1 420px; min-width: 240px; } .ds-search svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--n-500, #71717a); } .ds-search input { width: 100%; height: 36px; padding: 0 12px 0 34px; border: 1px solid var(--n-200, #e4e4e7); border-radius: var(--r-md, 6px); background: var(--n-50, #fafafa); color: var(--n-900, #18181b); font: inherit; } .ds-topbar-cta { height: 36px; padding: 0 14px; border-radius: var(--r-md, 6px); border: 1px solid var(--n-900, #18181b); background: var(--n-900, #18181b); color: #fafafa; font: 500 14px/1.43 Inter, system-ui, sans-serif; box-shadow: 0 1px 2px rgba(0,0,0,.05); cursor: pointer; } .ds-topbar-cta:hover { background: var(--n-700, #3f3f46); border-color: var(--n-700, #3f3f46); }"
+    },
+    {
+      "name": "Filter Row",
+      "kind": "input",
+      "refersTo": "filter-check",
+      "description": "The list's filter row: a wrapping flex row from the list's left edge; search grows, selects keep their natural width, the BTV's 'Gửi cho tôi' checkbox last.",
+      "html": "<div class=\"ds-filters\"><input class=\"ds-f-search\" type=\"search\" placeholder=\"Tìm theo tít trong mọi trạng thái…\" aria-label=\"Tìm theo tít\"><select class=\"ds-f-select\" aria-label=\"Loại bài\"><option>Mọi loại bài</option></select><select class=\"ds-f-select\" aria-label=\"Chuyên mục\"><option>Mọi chuyên mục</option></select><select class=\"ds-f-select\" aria-label=\"Tác giả\"><option>Mọi tác giả</option></select><label class=\"ds-check\"><input type=\"checkbox\" checked> Gửi cho tôi</label></div>",
+      "css": ".ds-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font: 400 14px/1.43 Inter, system-ui, sans-serif; } .ds-f-search, .ds-f-select { height: 36px; padding: 0 10px; border: 1px solid var(--n-300, #d4d4d8); border-radius: var(--r-md, 6px); background: var(--n-0, #fff); color: var(--n-900, #18181b); font: inherit; } .ds-f-search { flex: 1 1 320px; min-width: 260px; } .ds-f-search::placeholder { color: var(--n-500, #71717a); } .ds-f-select { flex: 0 0 auto; min-width: 170px; } .ds-check { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: var(--r-md, 6px); border: 1px solid var(--n-300, #d4d4d8); background: var(--n-0, #fff); color: var(--n-900, #18181b); cursor: pointer; white-space: nowrap; } .ds-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--n-900, #18181b); } .ds-f-search:focus-visible, .ds-f-select:focus-visible, .ds-check input:focus-visible { outline: none; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #18181b; }"
+    },
+    {
+      "name": "Sidebar with Status Sub-menu",
+      "kind": "nav",
+      "refersTo": "nav-sub-item",
+      "description": "White sidebar; parent items carry no count. 'Bài viết' expands into its status sub-menu in the fixed workflow order, counts on the right, the current status highlighted. At ≤860px the same sidebar is an off-canvas drawer opened by the menu button; closed it is inert, Escape or the scrim closes it.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Điều hướng chính\"><a href=\"#\">Tòa soạn</a><a href=\"#\">Bài viết</a><div class=\"ds-nav-sub\" role=\"group\" aria-label=\"Bài viết theo trạng thái\"><a class=\"ds-sub\" href=\"#\">Đang viết<span class=\"ds-sub-count\">2</span></a><a class=\"ds-sub\" href=\"#\">Bị trả lại<span class=\"ds-sub-count\">1</span></a><a class=\"ds-sub\" href=\"#\" aria-current=\"page\">Chờ duyệt<span class=\"ds-sub-count\">2</span></a><a class=\"ds-sub\" href=\"#\">Chờ xuất bản<span class=\"ds-sub-count\">2</span></a><a class=\"ds-sub\" href=\"#\">Hẹn giờ<span class=\"ds-sub-count\">1</span></a><a class=\"ds-sub\" href=\"#\">Đã xuất bản<span class=\"ds-sub-count\">3</span></a></div><a href=\"#\">Bình luận</a><a href=\"#\">Tài khoản của tôi</a></nav>",
+      "css": ".ds-nav { display: flex; flex-direction: column; gap: 2px; width: 216px; padding: 12px; background: var(--n-0, #fff); border-right: 1px solid var(--n-200, #e4e4e7); font: 400 14px/1.43 Inter, system-ui, sans-serif; } .ds-nav a { display: flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: var(--r-md, 6px); color: var(--n-600, #52525b); text-decoration: none; transition: background .15s cubic-bezier(.16,1,.3,1), color .15s cubic-bezier(.16,1,.3,1); } .ds-nav a:hover { background: var(--n-100, #f4f4f5); color: var(--n-900, #18181b); } .ds-nav a:focus-visible { outline: none; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #18181b; } .ds-nav-sub { display: flex; flex-direction: column; gap: 1px; margin: 2px 0 6px 21px; padding-left: 12px; border-left: 1px solid var(--n-200, #e4e4e7); } .ds-nav .ds-sub { min-height: 30px; padding: 0 8px 0 12px; font-size: 13px; color: var(--n-500, #71717a); } .ds-nav .ds-sub[aria-current=\"page\"] { background: var(--n-100, #f4f4f5); color: var(--n-900, #18181b); font-weight: 600; } .ds-sub-count { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--n-500, #71717a); } .ds-sub[aria-current=\"page\"] .ds-sub-count { color: var(--n-900, #18181b); }"
+    },
+    {
+      "name": "Status Pill",
+      "kind": "chip",
+      "refersTo": "status-pill",
+      "description": "Neutral label with a 6px status dot; colour never fills the pill.",
+      "html": "<span class=\"ds-pill\" style=\"--dot:#dc2626\">Bị trả lại</span> <span class=\"ds-pill\" style=\"--dot:#d97706\">Chờ duyệt</span> <span class=\"ds-pill\" style=\"--dot:#2563eb\">Chờ xuất bản</span> <span class=\"ds-pill\" style=\"--dot:#7c3aed\">Hẹn giờ</span> <span class=\"ds-pill\" style=\"--dot:#16a34a\">Đã xuất bản</span>",
+      "css": ".ds-pill { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--n-200, #e4e4e7); background: var(--n-0, #fff); color: var(--n-700, #3f3f46); font: 500 12px/1 Inter, system-ui, sans-serif; white-space: nowrap; } .ds-pill::before { content: \"\"; width: 6px; height: 6px; border-radius: 50%; background: var(--dot, #a1a1aa); }"
+    },
+    {
+      "name": "Compact Workflow Progress",
+      "kind": "custom",
+      "refersTo": "progress-segment",
+      "description": "Signature, list rows and dashboard queues: status label and 'Bước n/3' over three segments captioned PV · BTV · QTV. Done fills near-black, the step holding the article is outlined, the step that sent it back or took it down is solid red (returned: 'BTV trả lại', PV near-black, BTV red), published all green. Rendered by PGDS.ladder(status).",
+      "html": "<div style=\"display:grid;gap:20px\"><div class=\"ds-prog\" role=\"img\" aria-label=\"Tiến độ bài: Chờ biên tập duyệt, bước 2 trên 3 (Biên tập viên)\"><div class=\"ds-prog-head\"><span class=\"ds-prog-label\">Chờ biên tập duyệt</span><span class=\"ds-prog-step\">Bước 2/3</span></div><div class=\"ds-prog-bar\"><span class=\"done\"><i></i><small>PV</small></span><span class=\"cur\"><i></i><small>BTV</small></span><span><i></i><small>QTV</small></span></div></div><div class=\"ds-prog is-bad\" role=\"img\" aria-label=\"Tiến độ bài: BTV trả lại, bước 1 trên 3 (Phóng viên)\"><div class=\"ds-prog-head\"><span class=\"ds-prog-label\">BTV trả lại</span><span class=\"ds-prog-step\">Bước 1/3</span></div><div class=\"ds-prog-bar\"><span class=\"done\"><i></i><small>PV</small></span><span class=\"bad\"><i></i><small>BTV</small></span><span><i></i><small>QTV</small></span></div></div><div class=\"ds-prog is-ok\" role=\"img\" aria-label=\"Tiến độ bài: Đã xuất bản\"><div class=\"ds-prog-head\"><span class=\"ds-prog-label\">Đã xuất bản</span><span class=\"ds-prog-step\">Hoàn tất</span></div><div class=\"ds-prog-bar\"><span class=\"done\"><i></i><small>PV</small></span><span class=\"done\"><i></i><small>BTV</small></span><span class=\"done\"><i></i><small>QTV</small></span></div></div></div>",
+      "css": ".ds-prog { display: grid; gap: 6px; width: 200px; font-family: Inter, system-ui, sans-serif; } .ds-prog-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; } .ds-prog-label { font-weight: 600; color: var(--n-900, #18181b); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ds-prog-step { color: var(--n-500, #71717a); white-space: nowrap; } .ds-prog-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; } .ds-prog-bar > span { display: grid; gap: 3px; min-width: 0; } .ds-prog-bar i { display: block; height: 6px; border-radius: 4px; background: var(--n-200, #e4e4e7); } .ds-prog-bar small { font-size: 11px; line-height: 14px; font-weight: 500; color: var(--n-500, #71717a); } .ds-prog-bar .done i { background: var(--n-900, #18181b); } .ds-prog-bar .cur i { background: var(--n-0, #fff); box-shadow: inset 0 0 0 1.5px var(--n-900, #18181b); } .ds-prog-bar .cur small { color: var(--n-900, #18181b); font-weight: 700; } .ds-prog-bar .bad i { background: var(--destructive, #dc2626); } .ds-prog-bar .bad small { color: var(--destructive-700, #b91c1c); font-weight: 700; } .ds-prog.is-bad .ds-prog-label { color: var(--destructive, #dc2626); } .ds-prog.is-ok .ds-prog-label { color: var(--success-700, #15803d); } .ds-prog.is-ok .ds-prog-bar .done i { background: var(--success, #16a34a); }"
+    },
+    {
+      "name": "Notifications Panel",
+      "kind": "card",
+      "refersTo": "panel-card",
+      "description": "Dashboard 'Thông báo': a bordered panel with a header count and a ghost 'Đánh dấu đã đọc'; rows have a 32px icon chip (neutral, red wash for returns, green wash for publishes), text with the time beneath, and an 8px red unread dot matching the bell's dot.",
+      "html": "<section class=\"ds-panel\"><header><h2>Thông báo <span>2 chưa đọc</span></h2><button class=\"ds-mini-ghost\">Đánh dấu đã đọc</button></header><ul class=\"ds-notifs\"><li class=\"is-bad\"><span class=\"ds-notif-ic\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z\"/></svg></span><div class=\"ds-notif-text\"><b>Trần Thu Hà</b> đã trả bài <a href=\"#\">Sống chậm giữa phố</a> kèm ghi chú.<span class=\"ds-notif-time\">14:05 · 27/11</span></div><span class=\"ds-notif-dot\"></span></li><li><span class=\"ds-notif-ic\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12l5 5 9-10\"/></svg></span><div class=\"ds-notif-text\"><b>Ban biên tập</b> đã nhận bài <a href=\"#\">5 món chay đơn giản</a>.<span class=\"ds-notif-time\">11:20 · 28/11</span></div><span class=\"ds-notif-dot\"></span></li><li class=\"is-ok is-read\"><span class=\"ds-notif-ic\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18\"/></svg></span><div class=\"ds-notif-text\">Bài <a href=\"#\">Hơn 700 bộ hài cốt liệt sĩ…</a> đã được xuất bản.<span class=\"ds-notif-time\">19:21 · 28/11</span></div><span class=\"ds-notif-dot\"></span></li></ul></section>",
+      "css": ".ds-panel { max-width: 560px; background: var(--n-0, #fff); border: 1px solid var(--n-200, #e4e4e7); border-radius: var(--r-lg, 8px); font: 400 14px/1.43 Inter, system-ui, sans-serif; color: var(--n-900, #18181b); } .ds-panel > header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--n-200, #e4e4e7); } .ds-panel h2 { margin: 0; font-size: 16px; font-weight: 600; display: flex; gap: 8px; align-items: baseline; } .ds-panel h2 span { font-size: 13px; font-weight: 500; color: var(--n-500, #71717a); } .ds-mini-ghost { height: 32px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--r-md, 6px); background: transparent; color: var(--n-500, #71717a); font: 500 13px/1.43 Inter, system-ui, sans-serif; cursor: pointer; } .ds-mini-ghost:hover { background: var(--n-100, #f4f4f5); color: var(--n-900, #18181b); } .ds-mini-ghost:focus-visible, .ds-notif-text a:focus-visible { outline: none; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #18181b; } .ds-notifs { list-style: none; margin: 0; padding: 0; } .ds-notifs li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 12px 20px; border-top: 1px solid var(--n-100, #f4f4f5); } .ds-notifs li:first-child { border-top: 0; } .ds-notif-ic { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--n-100, #f4f4f5); color: var(--n-700, #3f3f46); } .is-bad .ds-notif-ic { background: var(--destructive-50, #fef2f2); color: var(--destructive-700, #b91c1c); } .is-ok .ds-notif-ic { background: var(--success-50, #f0fdf4); color: var(--success-700, #15803d); } .ds-notif-text { line-height: 1.45; } .ds-notif-text a { color: inherit; font-weight: 600; text-decoration: none; } .ds-notif-text a:hover { text-decoration: underline; } .ds-notif-time { display: block; margin-top: 2px; font-size: 13px; color: var(--n-500, #71717a); } .ds-notif-dot { width: 8px; height: 8px; margin-top: 8px; border-radius: 50%; background: var(--destructive, #dc2626); } .is-read .ds-notif-dot { visibility: hidden; } .is-read .ds-notif-text { color: var(--n-500, #71717a); }"
+    },
+    {
+      "name": "Publishing Schedule Panel",
+      "kind": "card",
+      "refersTo": "upcoming-time",
+      "description": "Dashboard 'Lịch xuất bản': scheduled articles and articles with a proposed time, a 64px time column beside the title and its status pill.",
+      "html": "<section class=\"ds-up\"><header><h2>Lịch xuất bản <span>2 bài</span></h2></header><ul><li><time>06:00<small>29/11</small></time><div><a href=\"#\">Ninh Bình: Hội thảo khoa học về Sư Tổ Phổ Tụ</a><div class=\"ds-up-meta\"><span class=\"ds-up-pill\" style=\"--dot:#2563eb\">Chờ xuất bản</span></div></div></li><li><time>06:00<small>30/11</small></time><div><a href=\"#\">Pagodas of the Mekong Delta: a living heritage</a><div class=\"ds-up-meta\"><span class=\"ds-up-pill\" style=\"--dot:#7c3aed\">Hẹn giờ</span></div></div></li></ul></section>",
+      "css": ".ds-up { max-width: 360px; background: var(--n-0, #fff); border: 1px solid var(--n-200, #e4e4e7); border-radius: var(--r-lg, 8px); font: 400 14px/1.43 Inter, system-ui, sans-serif; color: var(--n-900, #18181b); } .ds-up > header { padding: 16px 20px; border-bottom: 1px solid var(--n-200, #e4e4e7); } .ds-up h2 { margin: 0; font-size: 16px; font-weight: 600; display: flex; gap: 8px; align-items: baseline; } .ds-up h2 span { font-size: 13px; font-weight: 500; color: var(--n-500, #71717a); } .ds-up ul { list-style: none; margin: 0; padding: 8px 20px 16px; } .ds-up li { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--n-100, #f4f4f5); } .ds-up li:first-child { border-top: 0; } .ds-up time { font-size: 13px; font-weight: 600; line-height: 1.3; } .ds-up time small { display: block; font-weight: 400; color: var(--n-500, #71717a); } .ds-up a { color: inherit; font-weight: 500; text-decoration: none; } .ds-up a:hover { text-decoration: underline; } .ds-up a:focus-visible { outline: none; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #18181b; } .ds-up-meta { margin-top: 4px; } .ds-up-pill { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--n-200, #e4e4e7); color: var(--n-700, #3f3f46); font-size: 12px; font-weight: 500; } .ds-up-pill::before { content: \"\"; width: 6px; height: 6px; border-radius: 50%; background: var(--dot, #a1a1aa); }"
+    },
+    {
+      "name": "Editor Stepper (stand-in)",
+      "kind": "custom",
+      "refersTo": "stepper-dot",
+      "description": "Signature, editor header of the mockup: numbered stepper Viết bài → Biên tập duyệt → Xuất bản. Rendered by PGDS.ladder(status, true). The production editor is native WordPress; where this stepper lives there is not settled.",
+      "html": "<div style=\"display:grid;gap:14px\"><ol class=\"ds-stepper\" aria-label=\"Tiến độ bài: Chờ biên tập duyệt, bước 2 trên 3 (Biên tập duyệt)\"><li class=\"done\"><span class=\"ds-dot\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12l5 5 9-10\"/></svg></span>Viết bài</li><li class=\"cur\"><span class=\"ds-dot\">2</span>Biên tập duyệt</li><li><span class=\"ds-dot\">3</span>Xuất bản</li></ol><ol class=\"ds-stepper\" aria-label=\"Tiến độ bài: BTV trả lại, bước 1 trên 3 (Viết bài)\"><li class=\"done\"><span class=\"ds-dot\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12l5 5 9-10\"/></svg></span>Viết bài</li><li class=\"bad\"><span class=\"ds-dot\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 6l12 12M18 6 6 18\"/></svg></span>Biên tập duyệt</li><li><span class=\"ds-dot\">3</span>Xuất bản</li></ol></div>",
+      "css": ".ds-stepper { display: flex; align-items: center; margin: 0; padding: 0; list-style: none; font: 400 13px/1.43 Inter, system-ui, sans-serif; } .ds-stepper li { display: flex; align-items: center; gap: 6px; color: var(--n-500, #71717a); white-space: nowrap; } .ds-stepper li + li::before { content: \"\"; width: 28px; height: 2px; margin: 0 8px; background: var(--n-200, #e4e4e7); border-radius: 1px; } .ds-stepper li.done + li::before { background: var(--n-900, #18181b); } .ds-dot { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--n-300, #d4d4d8); display: grid; place-items: center; font-size: 11px; font-weight: 600; color: var(--n-500, #71717a); background: var(--n-0, #fff); flex: none; } .ds-stepper li.done { color: var(--n-900, #18181b); } .ds-stepper li.done .ds-dot { background: var(--n-900, #18181b); border-color: var(--n-900, #18181b); color: #fff; } .ds-stepper li.cur { color: var(--n-900, #18181b); font-weight: 600; } .ds-stepper li.cur .ds-dot { border-color: var(--n-900, #18181b); color: var(--n-900, #18181b); box-shadow: 0 0 0 3px var(--n-200, #e4e4e7); } .ds-stepper li.bad { color: var(--destructive, #dc2626); font-weight: 600; } .ds-stepper li.bad .ds-dot { background: var(--destructive, #dc2626); border-color: var(--destructive, #dc2626); color: #fff; }"
+    },
+    {
+      "name": "Return Reason Callout",
+      "kind": "card",
+      "refersTo": "callout-danger",
+      "description": "The written reason an article was returned or taken down, shown beside the article.",
+      "html": "<div class=\"ds-callout\"><b>Trần Thu Hà:</b> Ảnh 2 và 3 chưa ghi nguồn. Sa-pô dài hơn 60 từ, em rút gọn còn 2 câu nhé.</div>",
+      "css": ".ds-callout { max-width: 480px; padding: 8px 12px; border-radius: var(--r-md, 6px); background: var(--destructive-50, #fef2f2); border: 1px solid var(--destructive-200, #fecaca); color: var(--destructive-700, #b91c1c); font: 400 13px/1.43 Inter, system-ui, sans-serif; } .ds-callout b { font-weight: 700; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Plain Desk",
+    "overview": "A standard newsroom CMS with nothing to learn but the workflow. The screens look like the category default for a dashboard (shadcn/ui neutral, Linear, the Vercel dashboard): white working surfaces on a very light grey ground, zinc greys for structure, near-black for text, primary buttons, selection and focus. Inter is the single face. Students who have never used WordPress should recognise every control on sight.\n\nDensity is that of a work tool: 14px body, 36px controls, a 4px spacing scale, hairline borders instead of shadows. The page carries information, not atmosphere. Colour is held back so that it means something when it appears: red for a returned or taken-down article and for errors, green for published, amber for waiting, blue for approved, violet for scheduled. Status is shown as a small dot on a neutral label, never as a coloured block. Images are not decoration either: list thumbnails and empty image blocks are neutral grey placeholders with a line icon.\n\nThe one distinctive device is the workflow progress, always written out in words. Lists and the dashboard show a compact three-segment bar under the status label and \"Bước n/3\", captioned by who holds the article (PV · BTV · QTV). The editor header shows a numbered stepper named by the work (Viết bài → Biên tập duyệt → Xuất bản).\n\nThe user rejected custom brand palettes on the working screens, both a warm cream/brown/gold look and the lacquer palette (\"các màu custom này quá khó nhìn\").",
+    "keyCharacteristics": [
+      "White surfaces on a #fafafa ground, 1px zinc borders, 6–8px radii.",
+      "Near-black (#18181b) is the only \"brand\" colour: primary buttons, current selection, filled progress, the tab count, the focus ring.",
+      "Colour is semantic only, shown as a 6px dot on a neutral pill.",
+      "One typeface, Inter, with tabular numerals everywhere.",
+      "Flat at rest; shadows only on buttons (xs), popovers and overlays, including the open navigation drawer.",
+      "Article status navigation lives in the sidebar under \"Bài viết\", in one fixed workflow order; only the sub-menu carries counts.",
+      "Workflow progress is a labelled 3-step bar (captioned PV · BTV · QTV) or a numbered stepper, never unlabelled marks.",
+      "Thumbnails and image blocks are neutral placeholders, never tinted."
+    ],
+    "rules": [
+      { "name": "The Meaning-Only Colour Rule", "body": "Every pixel of hue must name a state: returned, taken down, error, published, waiting, approved, scheduled. Structure, emphasis, action and imagery placeholders are carried by greys and near-black. The one non-workflow hue is red for unread notifications: the dot on the topbar bell and the unread dot in the \"Thông báo\" panel (plan decision D6).", "section": "colors" },
+      { "name": "The Dot, Not Fill Rule", "body": "A workflow status is shown as neutral text in a white pill with a 6px coloured dot. A full red wash is reserved for the written reason an article was returned or taken down, and for errors.", "section": "colors" },
+      { "name": "The One Face Rule", "body": "Inter only. Emphasis is a weight step, never a second family, italic display or letter-spaced capitals.", "section": "typography" },
+      { "name": "The Flat Working Surface Rule", "body": "Lists, cards, queues and dashboard panels never carry a shadow. If a surface needs separation, give it a 1px n-200 border.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do keep working surfaces white on the #fafafa ground, separated by 1px n-200 borders.",
+      "Do use near-black (n-900) for the primary action, current selection, filled progress and the focus ring, and n-700 for its hover.",
+      "Do show workflow status as a neutral pill with a 6px status dot, and the full workflow as the labelled 3-step progress with \"Bước n/3\".",
+      "Do caption the compact progress by role (PV · BTV · QTV) and keep the editor stepper named by the work (Viết bài → Biên tập duyệt → Xuất bản).",
+      "Do fill solid red the step that sent an article back or took it down, and fill near-black every step finished before it (\"BTV trả lại\": PV near-black, BTV red).",
+      "Do put article status navigation in the sidebar sub-menu under \"Bài viết\", in the fixed workflow order, with counts that match the list; on narrow screens open the same sidebar as a drawer from the menu button, and toggle the list filters with \"Bộ lọc\".",
+      "Do keep the closed drawer inert, close it on Escape, and keep `aria-expanded` / `aria-controls` on every button that opens it.",
+      "Do keep counts in the status sub-menu only; parent sidebar items carry none.",
+      "Do let the filter row wrap from the list's left edge, with the search field taking the free width.",
+      "Do give each list row one named action, with at most the first row's action filled.",
+      "Do write the reason for a return or take-down in a red-wash callout next to the article.",
+      "Do show a proposed publish time in words with a clock icon: \"Hẹn đăng <time>\" on the list row and \"Giờ đăng đề xuất: <time>\" in the violet banner of the editor.",
+      "Do keep thumbnails and image blocks as neutral grey placeholders with a line icon.",
+      "Do keep controls at 36px (32px small) and use the Focus Ring on every focusable element.",
+      "Do treat the mockup's editor screen as a stand-in for the native WordPress editor; style only what PGDS builds itself."
+    ],
+    "donts": [
+      "Don't introduce brand or decorative colour on working screens; hue is for status and errors only.",
+      "Don't reintroduce the warm cream/brown/gold or lacquer palettes the user rejected.",
+      "Don't fill status labels with colour or use colour alone to convey a status; the label text is always present.",
+      "Don't put article status tabs on the list page; status navigation belongs to the sidebar.",
+      "Don't reorder the status sub-menu by role; the order is the workflow's.",
+      "Don't add count badges to parent sidebar items.",
+      "Don't show workflow progress as unlabelled marks; every step has words.",
+      "Don't tint thumbnails or image placeholders by category or type.",
+      "Don't add shadows to lists, cards, queues or panels.",
+      "Don't add a second typeface.",
+      "Don't build a custom editor shell, panel or action bar from the editor stand-ins."
+    ]
+  }
+}

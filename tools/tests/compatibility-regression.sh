@@ -8,6 +8,8 @@ WP="wp --path=$WP_PATH --allow-root"
 
 $WP core is-installed >/dev/null
 $WP eval-file "$TEST_DIR/compatibility-regression.php"
-$WP eval-file "$TEST_DIR/pending-menu-regression.php"
+$WP eval-file "$TEST_DIR/admin-shell-regression.php"
+$WP eval-file "$TEST_DIR/admin-articles-regression.php"
+$WP eval-file "$TEST_DIR/admin-members-regression.php"
 
 echo "==> EPIC #3 compatibility regression suite passed."

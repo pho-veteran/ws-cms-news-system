@@ -32,7 +32,7 @@ services:
     build:
       context: .
       args:
-        PGDS_WORDPRESS_IMAGE: wordpress:php8.3-apache
+        PGDS_WORDPRESS_IMAGE: wordpress:7.1.5-php8.3-apache
     image: pgds-wordpress:php8.3-apache
     depends_on:
       db:

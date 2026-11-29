@@ -40,8 +40,10 @@ Thumbs.db
 # Claude Code local configuration and guidance — not part of the project
 .claude/
 CLAUDE.md
-.impeccable/
 .serena
+
+# Impeccable: design.json, config.json and surfaces/ are committed; its runtime
+# folders (mocks, questions, review, shots) carry their own ignore files.
 
 # Terraform local state and variable files (carry admin IPs / addresses / secrets)
 infra/terraform/**/.terraform/

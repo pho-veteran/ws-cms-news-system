@@ -1,0 +1,652 @@
+/* ==========================================================================
+   Tòa soạn PGDS: admin shell (sidebar, status sub-menu, topbar, drawer).
+   Tokens follow DESIGN.md (neutral zinc scale; colour only for status/errors).
+   Plain CSS, no build step. The block editor keeps its own UI.
+   ========================================================================== */
+:root {
+	--pgds-n-0: #ffffff;
+	--pgds-n-25: #fcfcfc;
+	--pgds-n-50: #fafafa;
+	--pgds-n-100: #f4f4f5;
+	--pgds-n-200: #e4e4e7;
+	--pgds-n-300: #d4d4d8;
+	--pgds-n-400: #a1a1aa;
+	--pgds-n-500: #71717a;
+	--pgds-n-600: #52525b;
+	--pgds-n-700: #3f3f46;
+	--pgds-n-800: #27272a;
+	--pgds-n-900: #18181b;
+	--pgds-primary: var(--pgds-n-900);
+	--pgds-primary-hover: var(--pgds-n-700);
+	--pgds-on-primary: #fafafa;
+	--pgds-destructive: #dc2626;
+	--pgds-destructive-700: #b91c1c;
+	--pgds-destructive-200: #fecaca;
+	--pgds-destructive-50: #fef2f2;
+	--pgds-success: #16a34a;
+	--pgds-success-700: #15803d;
+	--pgds-success-50: #f0fdf4;
+	--pgds-warning: #d97706;
+	--pgds-warning-200: #fde68a;
+	--pgds-info: #2563eb;
+	--pgds-violet: #7c3aed;
+	--pgds-violet-700: #5b21b6;
+	--pgds-violet-200: #ddd6fe;
+	--pgds-violet-50: #f5f3ff;
+	--pgds-backdrop: rgba(0, 0, 0, .45);
+	--pgds-font: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+	--pgds-fs-xs: 12px;
+	--pgds-fs-sm: 13px;
+	--pgds-fs-md: 14px;
+	--pgds-fs-lg: 16px;
+	--pgds-fs-xl: 18px;
+	--pgds-fs-2xl: 24px;
+	--pgds-r-sm: 4px;
+	--pgds-r-md: 6px;
+	--pgds-r-lg: 8px;
+	--pgds-r-xl: 12px;
+	--pgds-r-pill: 999px;
+	--pgds-sp-1: 4px;
+	--pgds-sp-2: 8px;
+	--pgds-sp-3: 12px;
+	--pgds-sp-4: 16px;
+	--pgds-sp-5: 20px;
+	--pgds-sp-6: 24px;
+	--pgds-sp-8: 32px;
+	--pgds-sp-10: 40px;
+	--pgds-sh-xs: 0 1px 2px rgba(0, 0, 0, .05);
+	--pgds-sh-pop: 0 4px 16px rgba(0, 0, 0, .08), 0 1px 3px rgba(0, 0, 0, .06);
+	--pgds-sh-modal: 0 20px 50px rgba(0, 0, 0, .18);
+	--pgds-focus-ring: 0 0 0 2px var(--pgds-n-0), 0 0 0 4px var(--pgds-n-900);
+	--pgds-rail-w: 240px;
+	--pgds-topbar-h: 56px;
+	--pgds-ease: cubic-bezier(.16, 1, .3, 1);
+	--pgds-dur: .15s;
+}
+
+/* ---------- Ground, type, toolbar ---------- */
+body.pgds-shell:not(.block-editor-page) {
+	background: var(--pgds-n-50);
+	color: var(--pgds-n-900);
+	font-family: var(--pgds-font);
+	font-variant-numeric: tabular-nums;
+}
+body.pgds-shell:not(.block-editor-page) #wpadminbar { display: none; }
+/* The toolbar is hidden, so nothing reserves its height: not the root padding, the anchor scroll offset,
+   nor the 46px WordPress adds above #wpbody on phones (≤600px). The block editor keeps all of it. */
+html:has(body.pgds-shell:not(.block-editor-page)) { --wp-admin--admin-bar--height: 0px; scroll-padding-top: 0; }
+html.wp-toolbar:has(body.pgds-shell:not(.block-editor-page)) { padding-top: 0; }
+body.pgds-shell:not(.block-editor-page) #wpbody { padding-top: 0; }
+body.pgds-shell:not(.block-editor-page) :focus-visible { outline: none; box-shadow: var(--pgds-focus-ring); }
+/* WordPress's skip links stay for keyboard users, drawn as the near-black primary button (no core blue). */
+body.pgds-shell:not(.block-editor-page) .screen-reader-shortcut { background: var(--pgds-n-900); color: var(--pgds-n-0); outline: none; }
+body.pgds-shell:not(.block-editor-page) .screen-reader-shortcut:focus {
+	top: 8px;
+	left: 8px;
+	height: 36px;
+	padding: 0 14px;
+	border-radius: var(--pgds-r-md);
+	background: var(--pgds-n-900);
+	color: var(--pgds-n-0);
+	font: 500 var(--pgds-fs-md) / 36px var(--pgds-font);
+	text-decoration: none;
+	box-shadow: var(--pgds-focus-ring);
+	outline: none;
+	z-index: 100000;
+}
+.pgds-search input[type="search"]::placeholder { color: var(--pgds-n-500); opacity: 1; }
+/* PGDS screens end at the content; WordPress's credit and version footer is not part of the shell. */
+body.pgds-shell:not(.block-editor-page) #wpfooter { display: none; }
+body.pgds-shell #collapse-menu { display: none; }
+body.pgds-shell #wpbody-content { padding-bottom: 40px; }
+body.pgds-shell:not(.block-editor-page) #wpcontent { padding-left: 0; }
+body.pgds-shell:not(.block-editor-page) #wpbody-content > .wrap,
+body.pgds-shell:not(.block-editor-page) #wpbody-content > .notice,
+body.pgds-shell:not(.block-editor-page) #wpbody-content > div.updated,
+body.pgds-shell:not(.block-editor-page) #wpbody-content > div.error { margin-left: 40px; margin-right: 40px; }
+.pgds-i { flex: none; vertical-align: middle; }
+/* PGDS admin notices: a neutral banner, no hue (Meaning-Only Colour Rule). */
+body.pgds-shell .notice.pgds-notice {
+	margin-top: 16px;
+	margin-bottom: 16px;
+	padding: 12px 14px;
+	border: 1px solid var(--pgds-n-200);
+	border-radius: var(--pgds-r-md);
+	background: var(--pgds-n-50);
+	box-shadow: none;
+	color: var(--pgds-n-800);
+	font-family: var(--pgds-font);
+	font-size: var(--pgds-fs-sm);
+	line-height: 1.43;
+}
+body.pgds-shell .notice.pgds-notice p { margin: 0; padding: 0; font-size: var(--pgds-fs-sm); line-height: 1.43; color: var(--pgds-n-800); }
+body.pgds-shell .notice.pgds-notice strong { font-weight: 600; color: var(--pgds-n-900); }
+body.pgds-shell .notice.pgds-notice a { color: var(--pgds-n-900); text-decoration: underline; text-underline-offset: 3px; }
+body.pgds-shell .notice.pgds-notice a:hover { color: var(--pgds-n-700); }
+.pgds-muted { color: var(--pgds-n-500); }
+.pgds-grow { flex: 1; }
+
+/* ---------- Sidebar: the native admin menu, restyled ---------- */
+body.pgds-shell:not(.block-editor-page) #adminmenuback,
+body.pgds-shell:not(.block-editor-page) #adminmenuwrap,
+body.pgds-shell:not(.block-editor-page) #adminmenu { width: var(--pgds-rail-w); }
+body.pgds-shell:not(.block-editor-page) #wpcontent,
+body.pgds-shell:not(.block-editor-page) #wpfooter { margin-left: var(--pgds-rail-w); }
+body.pgds-shell:not(.block-editor-page) #adminmenuback,
+body.pgds-shell:not(.block-editor-page) #adminmenuwrap,
+body.pgds-shell:not(.block-editor-page) #adminmenu {
+	background: var(--pgds-n-0);
+}
+/* The hairline sits inside the 240px rail (x=239) over the full height, under the topbar row too. */
+body.pgds-shell:not(.block-editor-page) #adminmenuwrap { border-right: 1px solid var(--pgds-n-200); }
+body.pgds-shell:not(.block-editor-page) #adminmenuwrap { padding: 20px 12px 16px; box-sizing: border-box; overflow: hidden; }
+body.pgds-shell:not(.block-editor-page) #adminmenu { margin: 0; padding: 0; width: auto; }
+/* Full-height rail in three parts: the brand at the top, the menu list in the middle (the only part that
+   scrolls when the viewport is short) and the account block, always in view, at the bottom.
+   Above 960px the rail is always the full 240px with labels: WordPress's icon rail (`.folded`, and
+   `.auto-fold` which its script can leave on the body after a resize) never applies. shell.js removes both
+   classes; these rules cover the moment before it runs. */
+@media (min-width: 961px) {
+	body.pgds-shell:not(.block-editor-page) #adminmenuwrap {
+		position: fixed !important;
+		top: 0 !important;
+		bottom: 0 !important;
+		left: 0;
+		display: flex;
+		flex-direction: column;
+	}
+	body.pgds-shell:not(.block-editor-page) #adminmenu a.menu-top { height: auto; }
+	body.pgds-shell:not(.block-editor-page) #adminmenu div.wp-menu-image { position: static; }
+	body.pgds-shell:not(.block-editor-page) #adminmenu div.wp-menu-name { position: static; left: auto; }
+}
+/* The list keeps 4px of padding (cancelled by the negative margin) so focus rings are not clipped by its scrollport. */
+body.pgds-shell:not(.block-editor-page) #adminmenu {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 auto;
+	min-height: 0;
+	margin: -4px;
+	padding: 4px;
+	overflow-x: hidden;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	scrollbar-width: thin;
+}
+body.pgds-shell #adminmenuwrap .pgds-brand,
+body.pgds-shell #adminmenuwrap .pgds-me,
+body.pgds-shell #adminmenu > li { flex: none; }
+body.pgds-shell #adminmenuwrap ul.pgds-menu-end { display: none; }
+body.pgds-shell #adminmenu li.pgds-menu-account { margin-top: auto !important; }
+
+/* Line icons of the mockup (24px grid, 1.8px stroke) drawn as masks in the text colour. */
+body.pgds-shell #adminmenu li.pgds-ic div.wp-menu-image {
+	background: currentColor;
+	-webkit-mask: var(--pgds-ic) center / 18px 18px no-repeat;
+	mask: var(--pgds-ic) center / 18px 18px no-repeat;
+}
+body.pgds-shell #adminmenu li.pgds-ic div.wp-menu-image::before,
+body.pgds-shell #adminmenu li.pgds-ic div.wp-menu-image br { display: none; }
+#adminmenu li.pgds-ic-home { --pgds-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z'/%3E%3C/svg%3E"); }
+#adminmenu li.pgds-ic-file { --pgds-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z'/%3E%3Cpath d='M14 3v6h6M8 13h8M8 17h6'/%3E%3C/svg%3E"); }
+#adminmenu li.pgds-ic-message { --pgds-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'/%3E%3C/svg%3E"); }
+#adminmenu li.pgds-ic-quote { --pgds-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h4v4c0 3-2 5-4 6M15 7h4v4c0 3-2 5-4 6'/%3E%3C/svg%3E"); }
+#adminmenu li.pgds-ic-users { --pgds-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3.5'/%3E%3Cpath d='M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5'/%3E%3Cpath d='M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.6.8 2.6 2.6 3 5.2'/%3E%3C/svg%3E"); }
+#adminmenu li.pgds-ic-user { --pgds-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c1-4 4.3-6 8-6s7 2 8 6'/%3E%3C/svg%3E"); }
+#adminmenu li.pgds-ic-tool { --pgds-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1'/%3E%3C/svg%3E"); }
+.pgds-brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 20px; margin-bottom: 4px; line-height: 1.43; }
+.pgds-brand__mark { width: 32px; height: 32px; border-radius: var(--pgds-r-md); background: var(--pgds-n-900); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; }
+.pgds-brand__name { display: block; font-weight: 600; font-size: 15px; line-height: 1.2; color: var(--pgds-n-900); }
+.pgds-brand__sub { display: block; font-size: var(--pgds-fs-xs); line-height: 1.43; color: var(--pgds-n-500); }
+
+body.pgds-shell #adminmenu li.menu-top { margin: 0 0 2px; border: 0; min-height: 0; }
+/* WordPress's admin colour schemes fill the whole hovered or open <li> (the "modern" scheme of WordPress 7
+   uses #3858e9, the others their own blue or dark grey). The <li> also wraps the inline sub-menu, so hovering
+   "Bài viết" painted the item and its status list blue. Rows are drawn on the links only; every <li> state stays clear. */
+body.pgds-shell #adminmenu li,
+body.pgds-shell #adminmenu li:hover,
+body.pgds-shell #adminmenu li.opensub,
+body.pgds-shell #adminmenu li.menu-top:hover,
+body.pgds-shell #adminmenu li.wp-has-current-submenu,
+body.pgds-shell #adminmenu li.current,
+body.pgds-shell #adminmenu li.wp-menu-open { background: transparent; box-shadow: none; }
+body.pgds-shell #adminmenu .wp-submenu-head,
+body.pgds-shell #adminmenu li.wp-has-current-submenu .wp-submenu,
+body.pgds-shell #adminmenu li.wp-has-submenu.wp-not-current-submenu.opensub .wp-submenu { background: transparent; }
+body.pgds-shell #adminmenu li.wp-menu-separator { height: 1px; margin: 12px 4px; background: var(--pgds-n-200); }
+body.pgds-shell #adminmenu a.menu-top,
+body.pgds-shell #adminmenu .wp-submenu-head {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 36px;
+	padding: 0 12px;
+	border-radius: var(--pgds-r-md);
+	color: var(--pgds-n-600);
+	font-size: var(--pgds-fs-md);
+	line-height: 1.43;
+	background: transparent;
+	transition: background var(--pgds-dur) var(--pgds-ease), color var(--pgds-dur) var(--pgds-ease);
+}
+body.pgds-shell #adminmenu div.wp-menu-image { float: none; width: 18px; height: 18px; flex: none; }
+body.pgds-shell #adminmenu div.wp-menu-image::before { color: inherit !important; font-size: 18px; width: 18px; height: 18px; padding: 0; opacity: 1; }
+body.pgds-shell #adminmenu div.wp-menu-image.svg { background-size: 18px auto; background-position: center; }
+body.pgds-shell #adminmenu div.wp-menu-name { padding: 0; }
+/* WordPress paints focused top-level links dark (#1d2327); a focus that is not keyboard-visible keeps the rest look. */
+body.pgds-shell #adminmenu li.opensub > a.menu-top,
+body.pgds-shell #adminmenu li > a.menu-top:focus { background: transparent; color: var(--pgds-n-600); }
+/* Hover fills n-100; keyboard focus keeps the rest look and adds only the focus ring (mockup). */
+body.pgds-shell #adminmenu li.menu-top:hover > a { background: var(--pgds-n-100); color: var(--pgds-n-900); }
+body.pgds-shell #adminmenu li.wp-has-current-submenu a.wp-has-current-submenu,
+body.pgds-shell #adminmenu li.current a.menu-top,
+body.pgds-shell #adminmenu .wp-menu-arrow { background: var(--pgds-n-100); color: var(--pgds-n-900); font-weight: 500; }
+body.pgds-shell #adminmenu .wp-menu-arrow,
+body.pgds-shell #adminmenu li.wp-has-current-submenu a.wp-has-current-submenu::after,
+body.pgds-shell #adminmenu li.current a.menu-top::after,
+body.pgds-shell #adminmenu li.wp-has-submenu.wp-not-current-submenu:hover::after,
+body.pgds-shell #adminmenu li.wp-has-submenu.wp-not-current-submenu:focus-within::after,
+body.pgds-shell #adminmenu .wp-has-current-submenu .wp-submenu .wp-submenu-head { display: none; }
+body.pgds-shell #adminmenu .awaiting-mod,
+body.pgds-shell #adminmenu .update-plugins { display: none; }
+
+/* Fly-out sub-menus of native items (QTV technical screens). */
+body.pgds-shell #adminmenu .wp-submenu {
+	background: var(--pgds-n-0);
+	border: 1px solid var(--pgds-n-200);
+	border-radius: var(--pgds-r-lg);
+	box-shadow: var(--pgds-sh-pop);
+	padding: 6px;
+}
+body.pgds-shell #adminmenu .wp-submenu a { color: var(--pgds-n-600); border-radius: var(--pgds-r-md); padding: 6px 10px; font-size: var(--pgds-fs-sm); transition: background var(--pgds-dur) var(--pgds-ease), color var(--pgds-dur) var(--pgds-ease); }
+body.pgds-shell #adminmenu .wp-submenu a:focus { color: var(--pgds-n-600); background: transparent; }
+body.pgds-shell #adminmenu .wp-submenu a:hover { color: var(--pgds-n-900); background: var(--pgds-n-100); }
+/* WordPress marks hovered and focused menu links with an inset 4px bar (also after a tap or a scripted
+   focus); PGDS draws the DESIGN focus ring on keyboard focus only. */
+body.pgds-shell #adminmenu a:hover,
+body.pgds-shell #adminmenu a:focus { box-shadow: none; outline: none; }
+body.pgds-shell #adminmenu a:focus-visible { box-shadow: var(--pgds-focus-ring); }
+/* The rail never shows fly-outs (mockup has none). Only two sub-menus are drawn, inline: the status list
+   under "Bài viết" (always) and the native screens under "Kỹ thuật (wp-admin)" (QTV, only while the current
+   screen is one of them). The native pages of Bình luận and Lời Phật dạy are never listed. */
+body.pgds-shell:not(.block-editor-page) #adminmenu li:not(#toplevel_page_pgds-articles):not(.pgds-tech-open) .wp-submenu { display: none !important; }
+body.pgds-shell #adminmenu li.pgds-tech-open .wp-submenu,
+body.pgds-shell #adminmenu li.pgds-tech-open.opensub .wp-submenu { position: static; border: 0; box-shadow: none; padding: 0 0 0 12px; margin: 4px 0 6px 21px; border-left: 1px solid var(--pgds-n-200); border-radius: 0; }
+body.pgds-shell #adminmenu .wp-submenu li.current a,
+body.pgds-shell #adminmenu .wp-submenu li.current a:hover { color: var(--pgds-n-900); background: var(--pgds-n-100); font-weight: 600; }
+
+/* Status sub-menu under "Bài viết": always open, fixed workflow order, counts right. */
+body.pgds-shell #adminmenu :is(#toplevel_page_pgds-articles, #menu-dashboard.pgds-menu-tech) .wp-submenu {
+	position: static !important;
+	display: block;
+	top: auto !important;
+	left: auto !important;
+	margin: 4px 0 6px 21px !important;
+	padding: 0 0 0 12px !important;
+	border: 0;
+	border-left: 1px solid var(--pgds-n-200);
+	border-radius: 0;
+	box-shadow: none;
+	background: transparent;
+	min-width: 0;
+	width: auto;
+}
+body.pgds-shell #adminmenu :is(#toplevel_page_pgds-articles, #menu-dashboard.pgds-menu-tech) .wp-submenu li.wp-first-item,
+body.pgds-shell #adminmenu :is(#toplevel_page_pgds-articles, #menu-dashboard.pgds-menu-tech) .wp-submenu-head { display: none; }
+body.pgds-shell #adminmenu :is(#toplevel_page_pgds-articles, #menu-dashboard.pgds-menu-tech) .wp-submenu a {
+	display: flex;
+	align-items: center;
+	min-height: 30px;
+	padding: 0 8px 0 12px;
+	margin: 0 0 1px;
+	font-size: var(--pgds-fs-sm);
+	line-height: 1.43;
+	color: var(--pgds-n-500);
+}
+/* Items are 1px apart (mockup .nav-sub gap); the last one adds nothing below. */
+body.pgds-shell #adminmenu :is(#toplevel_page_pgds-articles, #menu-dashboard.pgds-menu-tech) .wp-submenu li:last-child a { margin-bottom: 0; }
+body.pgds-shell #adminmenu :is(#toplevel_page_pgds-articles, #menu-dashboard.pgds-menu-tech) .wp-submenu a:hover { color: var(--pgds-n-900); background: var(--pgds-n-100); }
+.pgds-nav-count { margin-left: auto; padding-left: 8px; font-size: var(--pgds-fs-xs); font-weight: 500; color: var(--pgds-n-500); }
+body.pgds-shell #adminmenu :is(#toplevel_page_pgds-articles, #menu-dashboard.pgds-menu-tech) .wp-submenu li.current a { color: var(--pgds-n-900); background: var(--pgds-n-100); font-weight: 600; }
+body.pgds-shell #adminmenu :is(#toplevel_page_pgds-articles, #menu-dashboard.pgds-menu-tech) .wp-submenu li.current .pgds-nav-count { color: var(--pgds-n-900); }
+/* On the article list the current status takes the highlight in place of the parent. */
+body.pgds-shell #adminmenu :is(#toplevel_page_pgds-articles, #menu-dashboard.pgds-menu-tech).wp-has-current-submenu:has(.wp-submenu li.current:not(.wp-first-item)) > a.menu-top { background: transparent; font-weight: 400; color: var(--pgds-n-600); }
+body.pgds-shell #adminmenu :is(#toplevel_page_pgds-articles, #menu-dashboard.pgds-menu-tech).wp-has-current-submenu:has(.wp-submenu li.current:not(.wp-first-item)) > a.menu-top:hover { background: var(--pgds-n-100); color: var(--pgds-n-900); }
+/* Kỹ thuật › the current native screen › its own pages: one level deeper, indented the same way
+   (21px, 1px n-200 line, 12px padding). The open screen's entry reads near-black without a fill. */
+body.pgds-shell #adminmenu #menu-dashboard .wp-submenu li.pgds-native-open > a { color: var(--pgds-n-900); font-weight: 500; }
+body.pgds-shell #adminmenu #menu-dashboard .wp-submenu li.pgds-sub-2 { margin-left: 21px; padding: 0 0 1px 12px; border-left: 1px solid var(--pgds-n-200); }
+body.pgds-shell #adminmenu #menu-dashboard .wp-submenu li.pgds-sub-2 > a { margin: 0; }
+body.pgds-shell #adminmenu #menu-dashboard .wp-submenu li.pgds-sub-2-first { margin-top: 3px; }
+body.pgds-shell #adminmenu #menu-dashboard .wp-submenu li.pgds-sub-2-last { padding-bottom: 0; margin-bottom: 4px; }
+
+/* Account block (mockup .me: 12px 8px 0 padding, 8px margin plus the 4px rail gap = 12px from the last
+   row; that row already adds a 2px bottom margin, so 10px here puts "Tài khoản của tôi" at the mockup's y).
+   It sits after the scrolling list inside #adminmenuwrap, so it never leaves the screen. */
+body.pgds-shell #adminmenuwrap .pgds-me { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; padding: 12px 8px 0; border-top: 1px solid var(--pgds-n-200); line-height: 1.43; font-family: var(--pgds-font); }
+.pgds-avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--pgds-n-100); color: var(--pgds-n-700); display: grid; place-items: center; font-size: 11px; font-weight: 700; flex: none; }
+.pgds-me__text { display: grid; min-width: 0; }
+.pgds-me__name { font-size: var(--pgds-fs-sm); font-weight: 600; line-height: 1.2; color: var(--pgds-n-900); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pgds-me__role { font-size: var(--pgds-fs-xs); line-height: 1.43; color: var(--pgds-n-500); }
+/* Interface language switch in the topbar, in place of the bell (A11): a 36px VI / EN segmented control.
+   Pressed segment near-black. */
+.pgds-locale { display: inline-flex; flex: none; gap: 2px; height: 36px; margin: 0; padding: 2px; box-sizing: border-box; border: 1px solid var(--pgds-n-200); border-radius: var(--pgds-r-md); background: var(--pgds-n-0); }
+body.pgds-shell .pgds-locale .pgds-locale__opt {
+	flex: none;
+	min-width: 36px;
+	height: 30px;
+	margin: 0;
+	padding: 0 8px;
+	border: 0;
+	border-radius: var(--pgds-r-sm);
+	background: transparent;
+	color: var(--pgds-n-500);
+	font: 600 var(--pgds-fs-xs) / 30px var(--pgds-font);
+	white-space: nowrap;
+	cursor: pointer;
+	box-shadow: none;
+	transition: background var(--pgds-dur) var(--pgds-ease), color var(--pgds-dur) var(--pgds-ease);
+}
+body.pgds-shell .pgds-locale .pgds-locale__opt:hover { background: var(--pgds-n-100); color: var(--pgds-n-900); }
+body.pgds-shell .pgds-locale .pgds-locale__opt[aria-pressed="true"] { background: var(--pgds-primary); color: var(--pgds-on-primary); cursor: default; }
+body.pgds-shell .pgds-locale .pgds-locale__opt:focus-visible { box-shadow: var(--pgds-focus-ring); outline: none; }
+
+/* ---------- Topbar ---------- */
+.pgds-topbar {
+	position: sticky;
+	top: 0;
+	z-index: 9990;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: var(--pgds-topbar-h);
+	padding: 0 40px;
+	box-sizing: border-box;
+	background: var(--pgds-n-0);
+	border-bottom: 1px solid var(--pgds-n-200);
+	font-family: var(--pgds-font);
+	font-size: var(--pgds-fs-md);
+}
+.pgds-search { position: relative; flex: 0 1 420px; min-width: 240px; margin: 0; }
+.pgds-search .pgds-i { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--pgds-n-500); width: 16px; height: 16px; }
+.pgds-search input[type="search"] {
+	box-sizing: border-box;
+	width: 100%;
+	height: 36px;
+	min-height: 0;
+	margin: 0;
+	padding: 0 12px 0 34px;
+	border: 1px solid var(--pgds-n-200);
+	border-radius: var(--pgds-r-md);
+	background: var(--pgds-n-50);
+	color: var(--pgds-n-900);
+	font-size: var(--pgds-fs-md);
+	box-shadow: none;
+}
+.pgds-search input[type="search"]:focus { border-color: var(--pgds-n-200); box-shadow: var(--pgds-focus-ring); outline: none; }
+.pgds-icon-btn {
+	position: relative;
+	box-sizing: border-box;
+	display: grid;
+	place-items: center;
+	width: 36px;
+	height: 36px;
+	padding: 0;
+	border: 1px solid transparent;
+	border-radius: var(--pgds-r-md);
+	background: transparent;
+	color: var(--pgds-n-500);
+	cursor: pointer;
+	text-decoration: none;
+}
+.pgds-icon-btn:hover,
+.pgds-icon-btn:focus { background: var(--pgds-n-100); color: var(--pgds-n-900); }
+.pgds-menu-btn { display: none; }
+
+/* Buttons (shared by PGDS screens). Shape lives on the class; colours are repeated below with a selector
+   strong enough that page rules such as `.pgds-page a { color }` or WordPress's link states never win. */
+.pgds-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	height: 36px;
+	padding: 0 14px;
+	/* Border-box on the class so a link drawn as a button keeps the 36/32px height of a <button>. */
+	box-sizing: border-box;
+	border: 1px solid var(--pgds-n-300);
+	border-radius: var(--pgds-r-md);
+	background: var(--pgds-n-0);
+	color: var(--pgds-n-900);
+	font: 500 var(--pgds-fs-md)/1 var(--pgds-font);
+	white-space: nowrap;
+	text-decoration: none;
+	cursor: pointer;
+	box-shadow: var(--pgds-sh-xs);
+	transition: background var(--pgds-dur) var(--pgds-ease), color var(--pgds-dur) var(--pgds-ease), border-color var(--pgds-dur) var(--pgds-ease);
+}
+.pgds-btn-sm { height: 32px; padding: 0 10px; font-size: var(--pgds-fs-sm); }
+/* Focus keeps the rest colours (mockup); hover fills. Order matters: rest, then hover, per variant. */
+body.wp-admin.pgds-shell .pgds-btn,
+body.wp-admin.pgds-shell .pgds-btn:visited,
+body.wp-admin.pgds-shell .pgds-btn:focus { background: var(--pgds-n-0); border-color: var(--pgds-n-300); color: var(--pgds-n-900); text-decoration: none; }
+body.wp-admin.pgds-shell .pgds-btn:hover { background: var(--pgds-n-100); border-color: var(--pgds-n-300); color: var(--pgds-n-900); text-decoration: none; }
+body.wp-admin.pgds-shell .pgds-btn-primary,
+body.wp-admin.pgds-shell .pgds-btn-primary:visited,
+body.wp-admin.pgds-shell .pgds-btn-primary:focus { background: var(--pgds-primary); border-color: var(--pgds-primary); color: var(--pgds-on-primary); }
+body.wp-admin.pgds-shell .pgds-btn-primary:hover { background: var(--pgds-primary-hover); border-color: var(--pgds-primary-hover); color: var(--pgds-on-primary); }
+body.wp-admin.pgds-shell .pgds-btn-danger,
+body.wp-admin.pgds-shell .pgds-btn-danger:visited,
+body.wp-admin.pgds-shell .pgds-btn-danger:focus { background: var(--pgds-n-0); border-color: var(--pgds-destructive-200); color: var(--pgds-destructive); }
+body.wp-admin.pgds-shell .pgds-btn-danger:hover { background: var(--pgds-destructive-50); border-color: var(--pgds-destructive-200); color: var(--pgds-destructive); }
+body.wp-admin.pgds-shell .pgds-btn-ghost,
+body.wp-admin.pgds-shell .pgds-btn-ghost:visited,
+body.wp-admin.pgds-shell .pgds-btn-ghost:focus { background: transparent; border-color: transparent; color: var(--pgds-n-500); box-shadow: none; }
+body.wp-admin.pgds-shell .pgds-btn-ghost:hover { background: var(--pgds-n-100); border-color: transparent; color: var(--pgds-n-900); }
+/* Keyboard focus draws the Focus Ring in place of the Button Lift, on every variant and in the editor too. */
+body.wp-admin.pgds-shell .pgds-btn:focus-visible { box-shadow: var(--pgds-focus-ring); outline: none; }
+.pgds-btn:disabled,
+.pgds-btn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+
+/* Dialogs (native <dialog>): "Viết bài" type chooser and the PGDS confirmations */
+dialog.pgds-modal {
+	width: min(560px, calc(100% - 32px));
+	max-height: 90vh;
+	margin: auto;
+	padding: var(--pgds-sp-6);
+	border: 0;
+	border-radius: var(--pgds-r-xl);
+	background: var(--pgds-n-0);
+	color: var(--pgds-n-900);
+	box-shadow: var(--pgds-sh-modal);
+	font-family: var(--pgds-font);
+	font-size: var(--pgds-fs-md);
+	line-height: 1.43;
+	box-sizing: border-box;
+	overflow: auto;
+}
+dialog.pgds-modal::backdrop { background: var(--pgds-backdrop); }
+.pgds-modal__title { margin: 0 0 6px; padding: 0; font-size: var(--pgds-fs-xl); line-height: 1.43; font-weight: 700; color: var(--pgds-n-900); }
+.pgds-modal p { margin: 0; }
+.pgds-modal__foot { display: flex; justify-content: flex-end; gap: var(--pgds-sp-2); margin-top: var(--pgds-sp-5); }
+.pgds-type-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--pgds-sp-3); margin-top: var(--pgds-sp-4); }
+.pgds-type-card {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 6px;
+	padding: var(--pgds-sp-4);
+	border: 1px solid var(--pgds-n-300);
+	border-radius: var(--pgds-r-lg);
+	background: var(--pgds-n-0);
+	color: var(--pgds-n-900);
+	text-align: left;
+	text-decoration: none;
+	cursor: pointer;
+}
+.pgds-type-card:hover,
+.pgds-type-card:focus { border-color: var(--pgds-primary); box-shadow: inset 0 0 0 1px var(--pgds-primary); color: var(--pgds-n-900); }
+/* WordPress's `a:focus` sets a 2px radius, which squared the focus ring of link-drawn items; they keep their own. */
+body.wp-admin .pgds-type-card:focus { border-radius: var(--pgds-r-lg); }
+body.wp-admin a.pgds-btn:focus,
+body.wp-admin a.pgds-icon-btn:focus { border-radius: var(--pgds-r-md); }
+/* Keyboard focus on a type card: the focus ring alone, following the card's corners. */
+body.pgds-shell .pgds-type-card:focus-visible { border-color: var(--pgds-n-300); box-shadow: var(--pgds-focus-ring); }
+.pgds-type-card .pgds-i { color: var(--pgds-n-900); }
+.pgds-type-card strong { font-size: var(--pgds-fs-lg); font-weight: 600; }
+.pgds-type-card span { font-size: var(--pgds-fs-sm); color: var(--pgds-n-500); }
+@media (max-width: 860px) {
+	.pgds-type-grid { grid-template-columns: 1fr; }
+}
+
+/* ---------- PGDS page frame ---------- */
+/* The mockup's .page: 32px top, 40px sides (20px ≤860px), capped at 1240px including the padding.
+   WordPress's .wrap margins (10px top, 20px/2px sides) are dropped so the content starts where .page does. */
+body.pgds-shell:not(.block-editor-page) #wpbody-content > .wrap.pgds-page {
+	max-width: 1240px;
+	margin: 0;
+	padding: 32px 40px 0;
+	box-sizing: border-box;
+}
+/* Page titles use the Headline style; WordPress's `.wrap h1` (23px / 400 / 1.3, 9px 0 4px) does not apply. */
+body.pgds-shell .wrap.pgds-page h1,
+body.pgds-shell .pgds-page__title {
+	margin: 0;
+	padding: 0;
+	font-size: var(--pgds-fs-2xl);
+	font-weight: 700;
+	line-height: 32px;
+	letter-spacing: -.01em;
+	color: var(--pgds-n-900);
+	text-wrap: balance;
+}
+
+/* ---------- Native form controls inside PGDS UI ----------
+   WordPress 7 draws selects with appearance:none and a Dashicons chevron, and checkboxes and radios as
+   blue-filled boxes with a ::before tick or dot. PGDS uses the native controls (DESIGN.md: tinted
+   near-black). A page rule beats the rest styles from specificity (0,2,1), the :hover/:focus/:checked
+   styles from (0,2,3), and the checkbox/radio margin inside <p>, <label> or <td> from (0,2,4). */
+:where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) {
+	/* Anything else in core that reads the admin theme colour turns near-black instead of blue. */
+	--wp-admin-theme-color: var(--pgds-n-900);
+	--wp-admin-theme-color-darker-10: var(--pgds-n-700);
+	--wp-admin-theme-color-darker-20: var(--pgds-n-700);
+}
+/* Plain links follow the mockup (near-black, 3px underline offset) instead of the admin scheme's #3858e9.
+   Kept at element weight so any PGDS class rule still sets its own link colour. */
+:where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) a { color: var(--pgds-n-900); text-underline-offset: 3px; }
+:where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) a:is(:hover, :active, :focus) { color: var(--pgds-n-900); }
+body.wp-core-ui :where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) select {
+	-webkit-appearance: auto;
+	appearance: auto;
+	box-sizing: border-box;
+	min-height: 0;
+	padding: 0 10px;
+	border: 1px solid var(--pgds-n-300);
+	border-radius: var(--pgds-r-md);
+	background-color: var(--pgds-n-0);
+	background-image: none;
+	box-shadow: none;
+	color: var(--pgds-n-900);
+	font-size: var(--pgds-fs-md);
+	line-height: 1.43;
+	vertical-align: middle;
+}
+body.wp-core-ui :where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) select:not([multiple]):not([size]) { height: 36px; }
+body.wp-core-ui :where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) select:hover,
+body.wp-core-ui :where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) select:focus,
+body.wp-core-ui :where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) select:active { border-color: var(--pgds-n-300); color: var(--pgds-n-900); box-shadow: none; outline: none; }
+body.wp-core-ui :where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) select:disabled { border-color: var(--pgds-n-300); background-color: var(--pgds-n-100); background-image: none; color: var(--pgds-n-500); text-shadow: none; }
+/* Text fields keep their own shape; only WordPress's blue focus border and halo are replaced. */
+body.wp-core-ui :where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) :where(input:not([type="checkbox"]):not([type="radio"]), textarea):focus { border-color: var(--pgds-n-300); box-shadow: none; outline: none; }
+body.wp-core-ui :where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) :is(input, select, textarea):focus-visible { box-shadow: var(--pgds-focus-ring); outline: none; }
+/* Kept one step above WordPress's `input[type=checkbox]` (0,1,1) so a page rule such as the 16px filter
+   checkbox (`.pgds-chip-check input[type="checkbox"]`) can still resize it. */
+body.wp-core-ui :where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) input:where([type="checkbox"], [type="radio"]) {
+	-webkit-appearance: auto;
+	appearance: auto;
+	width: 13px;
+	min-width: 0;
+	height: 13px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: none;
+	box-shadow: none;
+	accent-color: var(--pgds-n-900);
+	opacity: 1;
+	vertical-align: middle;
+	cursor: pointer;
+}
+/* WordPress nudges these with negative margins inside <p>, <label> and table cells. */
+body.wp-core-ui :where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) :is(p, label, td) input:is([type="checkbox"], [type="radio"]) { margin: 0; }
+body.wp-core-ui :where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) input:where([type="checkbox"], [type="radio"]):is(:checked, :focus, :disabled) { border: 0; background: none; box-shadow: none; opacity: 1; }
+body.wp-core-ui :where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) input:where([type="checkbox"], [type="radio"])::before,
+body.wp-core-ui :where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) input:where([type="checkbox"], [type="radio"]):checked::before { content: none; display: none; }
+body.wp-core-ui :where(.pgds-page, #pgds_article_meta, .pgds-drawer, .pgds-modal) input:where([type="checkbox"], [type="radio"]):focus-visible { box-shadow: var(--pgds-focus-ring); outline: none; }
+
+/* ---------- Narrow screens: the sidebar becomes a drawer (≤960px) ----------
+   960px is WordPress's own fold breakpoint, so its icon-rail rules (`.auto-fold`, 783–960px) never meet the
+   240px rail. Every rule below keeps the drawer's full labels, status sub-menu and account block whatever
+   classes WordPress puts on the body. */
+.pgds-nav-scrim { position: fixed; inset: 0; z-index: 99998; background: var(--pgds-backdrop); }
+@media (max-width: 960px) {
+	body.pgds-shell:not(.block-editor-page) #wpcontent,
+	body.pgds-shell:not(.block-editor-page) #wpfooter { margin-left: 0 !important; }
+	body.pgds-shell:not(.block-editor-page) #adminmenuback { display: none !important; }
+	body.pgds-shell:not(.block-editor-page) #adminmenuwrap {
+		display: block !important;
+		position: fixed !important;
+		top: 0 !important;
+		bottom: 0;
+		left: 0;
+		z-index: 99999;
+		width: min(300px, 86vw) !important;
+		margin: 0 !important;
+		overflow: hidden;
+		transform: translateX(-100%);
+		transition: transform .2s var(--pgds-ease), visibility 0s linear .2s;
+		visibility: hidden;
+		border-right: 1px solid var(--pgds-n-200);
+	}
+	body.pgds-shell.pgds-nav-open #adminmenuwrap {
+		transform: none;
+		visibility: visible;
+		transition: transform .2s var(--pgds-ease);
+		box-shadow: var(--pgds-sh-modal);
+	}
+	body.pgds-shell:not(.block-editor-page) #adminmenu { width: auto !important; position: static !important; }
+	body.pgds-shell.pgds-nav-open #adminmenuwrap,
+	body.pgds-shell:not(.block-editor-page) #adminmenuwrap { display: flex !important; flex-direction: column; }
+	body.pgds-shell #adminmenu li.menu-top { width: 100%; }
+	/* WordPress's ≤782px menu enlarges the rows and floats the icon over the label; keep the rail layout. */
+	body.pgds-shell #adminmenu a.menu-top {
+		display: flex !important;
+		align-items: center;
+		gap: 10px;
+		height: auto;
+		min-height: 36px;
+		padding: 0 12px !important;
+		font-size: var(--pgds-fs-md) !important;
+		line-height: 1.43 !important;
+	}
+	body.pgds-shell #adminmenu div.wp-menu-image { position: static !important; float: none !important; width: 18px !important; height: 18px !important; margin: 0 !important; }
+	body.pgds-shell #adminmenu div.wp-menu-image::before { padding: 0 !important; line-height: 18px !important; }
+	body.pgds-shell #adminmenu div.wp-menu-name { display: block !important; position: static !important; padding: 0 !important; }
+	body.pgds-shell #adminmenu li:not(#toplevel_page_pgds-articles):not(.pgds-tech-open) .wp-submenu { display: none !important; }
+	body.pgds-shell #adminmenu :is(#toplevel_page_pgds-articles, li.pgds-tech-open) .wp-submenu { display: block !important; position: static !important; }
+	body.pgds-shell #adminmenu a.menu-top { height: auto; }
+	.pgds-menu-btn { display: grid; }
+}
+/* Mockup ≤860px: the topbar wraps to two rows (search on its own row) and the page sides narrow to 20px.
+   Between 861 and 960px the topbar keeps one row and the 40px sides, with the menu button at the start. */
+@media (max-width: 860px) {
+	.pgds-topbar { flex-wrap: wrap; min-height: 0; padding: 8px 20px; }
+	.pgds-topbar .pgds-search { order: 5; flex: 1 1 100%; min-width: 0; }
+	body.pgds-shell:not(.block-editor-page) #wpbody-content > .wrap,
+	body.pgds-shell:not(.block-editor-page) #wpbody-content > .notice { margin-left: 20px; margin-right: 20px; }
+	/* Mockup ≤860px: .page keeps its 32px top and narrows its sides to 20px. */
+	body.pgds-shell:not(.block-editor-page) #wpbody-content > .wrap.pgds-page { margin: 0; padding: 32px 20px 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+	body.pgds-shell #adminmenuwrap { transition: none !important; }
+}

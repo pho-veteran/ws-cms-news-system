@@ -1,0 +1,293 @@
+/* ==========================================================================
+   Tòa soạn PGDS: the article block editor in the mockup layout (D14). Restyles Gutenberg's
+   own header, sidebar and buttons and styles what editor-mockup.js adds (crumb, stepper,
+   banner, panel tabs, moved meta boxes). Scoped to body.pgds-ed (post type `post` only).
+   Tokens from shell.css (DESIGN.md); plain CSS, no build step.
+   Mockup: docs/mockups/cms-admin/app.css (.ed-head, .stepper, .banner, .panel, .ptabs).
+   ========================================================================== */
+
+/* ---------- Frame: no admin bar, as on the other PGDS screens ---------- */
+html:has(body.pgds-ed) { --wp-admin--admin-bar--height: 0px; }
+html.wp-toolbar:has(body.pgds-ed) { padding-top: 0; }
+body.pgds-ed #wpadminbar { display: none; }
+body.pgds-ed .interface-interface-skeleton { top: 0; }
+body.pgds-ed .editor-editor-interface,
+body.pgds-ed .editor-editor-interface :is(button, input, select, textarea) { font-family: var(--pgds-font); }
+body.pgds-ed .editor-editor-interface { color: var(--pgds-n-900); }
+/* Core's accent (links, toggles, focus) follows the admin colour scheme; the newsroom uses near-black (DESIGN.md Primary). */
+body.wp-admin.pgds-ed { --wp-admin-theme-color: var(--pgds-n-900); --wp-admin-theme-color--rgb: 24, 24, 27; --wp-admin-theme-color-darker-10: var(--pgds-n-700); --wp-admin-theme-color-darker-10--rgb: 63, 63, 70; --wp-admin-theme-color-darker-20: var(--pgds-n-700); --wp-admin-theme-color-darker-20--rgb: 63, 63, 70; }
+
+/* ---------- Header (mockup .ed-head: 10px × 16px, actions on the right) ----------
+   ≥1280px   one row: back, type tag, stepper with labels, status + save time | document tools | actions.
+   961–1279  one row: the stepper keeps only the current step's label; the save time moves to the status tooltip.
+   600–960   two rows: back, type tag, compact stepper | actions; then the document tools, preview, settings toggle.
+   <600      two rows: icon-only back, compact stepper | primary action, ⋮; then the tools and the secondary actions.
+   The crumb takes the room the tools and actions leave. Its line is clipped at one row: when it is too short, the
+   save time and then the status wrap onto the hidden second line (the status tooltip and the stepper's aria-label
+   still carry them), instead of shrinking with an ellipsis or pushing into the tools. */
+body.pgds-ed .interface-interface-skeleton__header { border-bottom: 1px solid var(--pgds-n-200); background: var(--pgds-n-0); }
+body.pgds-ed .editor-header {
+	display: flex;
+	flex-wrap: nowrap;
+	align-items: center;
+	gap: 0 var(--pgds-sp-3);
+	height: auto;
+	min-height: 56px;
+	padding: 10px var(--pgds-sp-4);
+	box-sizing: border-box;
+	background: var(--pgds-n-0);
+	font-size: var(--pgds-fs-md);
+}
+body.pgds-ed .editor-header__back-button,
+body.pgds-ed .editor-header__center { display: none; }
+body.pgds-ed .pgds-ed-head { order: 0; display: flex; align-items: center; gap: var(--pgds-sp-3); flex: 1 1 0; min-width: 0; }
+body.pgds-ed .pgds-ed-head .pgds-ed-crumb { flex: 1 1 0; min-width: 0; flex-wrap: wrap; align-content: flex-start; row-gap: 8px; height: 28px; padding: 4px 0; box-sizing: border-box; overflow: hidden; }
+body.pgds-ed .pgds-ed-head .pgds-ed-crumb > * { flex: none; }
+body.pgds-ed .editor-header__toolbar { order: 2; flex: 0 0 auto; display: flex; align-items: center; }
+body.pgds-ed .editor-header__settings { order: 3; display: flex; align-items: center; gap: var(--pgds-sp-2); flex: 0 0 auto; padding: 0; }
+body.pgds-ed .editor-header__settings > .editor-preview-dropdown { order: 1; }
+body.pgds-ed .editor-header__settings > .interface-pinned-items { order: 2; }
+body.pgds-ed .editor-header__settings > :is(.editor-post-save-draft, .editor-post-saved-state) { order: 3; }
+body.pgds-ed .editor-header__settings > .pgds-ed-actions { order: 4; display: flex; gap: var(--pgds-sp-2); }
+body.pgds-ed .editor-header__settings > .pgds-ed-actions:empty { display: none; }
+body.pgds-ed .editor-header__settings > .editor-post-publish-button__button,
+body.pgds-ed .editor-header__settings > .editor-post-publish-panel__toggle { order: 5; }
+body.pgds-ed .editor-header__settings > .components-dropdown-menu:not(.editor-preview-dropdown) { order: 6; }
+body.pgds-ed .pgds-ed-actions .pgds-btn { margin: 0; }
+/* BTV on a pending article: "Duyệt bài" is the primary action; the native save/submit button is the plain "Lưu" before it (mockup). */
+body.pgds-ed .editor-header__settings:has(.pgds-ed-actions .pgds-btn-primary) > :is(.editor-post-publish-button__button, .editor-post-publish-panel__toggle) { order: 3; }
+body.pgds-ed .editor-header__settings:has(.pgds-ed-actions .pgds-btn-primary) :is(.editor-post-publish-button__button, .editor-post-publish-panel__toggle).components-button,
+body.pgds-ed .editor-header__settings:has(.pgds-ed-actions .pgds-btn-primary) :is(.editor-post-publish-button__button, .editor-post-publish-panel__toggle).components-button:hover:not(:disabled):not([aria-disabled="true"]) { border-color: var(--pgds-n-300); background: var(--pgds-n-0); color: var(--pgds-n-900); }
+body.pgds-ed .editor-header__settings:has(.pgds-ed-actions .pgds-btn-primary) :is(.editor-post-publish-button__button, .editor-post-publish-panel__toggle).components-button:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--pgds-n-100); }
+
+/* Crumb: back link, type tag, stepper, status, save time */
+body.wp-admin.pgds-shell.pgds-ed .pgds-ed-back { flex: none; }
+body.pgds-ed .pgds-ed-back .pgds-i { margin-right: -2px; }
+body.pgds-ed .pgds-ed-crumb { display: flex; align-items: center; gap: var(--pgds-sp-3); min-width: 0; }
+body.pgds-ed .pgds-ed-tag { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: var(--pgds-r-sm); border: 1px solid var(--pgds-n-300); box-sizing: border-box; color: var(--pgds-n-700); font-size: var(--pgds-fs-xs); font-weight: 600; white-space: nowrap; }
+body.pgds-ed .pgds-ed-status { font-weight: 700; color: var(--pgds-n-900); white-space: nowrap; }
+body.pgds-ed .pgds-ed-saved { font-size: var(--pgds-fs-sm); color: var(--pgds-n-500); white-space: nowrap; }
+
+/* Stepper (DESIGN.md Workflow Progress, editor form) */
+.pgds-stepper { display: flex; align-items: center; margin: 0; padding: 0; list-style: none; font-size: var(--pgds-fs-sm); }
+.pgds-stepper li { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--pgds-n-500); white-space: nowrap; }
+.pgds-stepper li + li::before { content: ""; width: 28px; height: 2px; margin: 0 8px; background: var(--pgds-n-200); border-radius: 1px; }
+.pgds-stepper li.done + li::before { background: var(--pgds-n-900); }
+.pgds-stepper__dot { width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--pgds-n-300); display: grid; place-items: center; font-size: 11px; font-weight: 600; line-height: 1; color: var(--pgds-n-500); background: var(--pgds-n-0); flex: none; }
+.pgds-stepper li.done { color: var(--pgds-n-900); }
+.pgds-stepper li.done .pgds-stepper__dot { background: var(--pgds-n-900); border-color: var(--pgds-n-900); color: var(--pgds-n-0); }
+.pgds-stepper li.cur { color: var(--pgds-n-900); font-weight: 600; }
+.pgds-stepper li.cur .pgds-stepper__dot { border-color: var(--pgds-n-900); color: var(--pgds-n-900); box-shadow: 0 0 0 3px var(--pgds-n-200); }
+.pgds-stepper li.bad { color: var(--pgds-destructive); font-weight: 600; }
+.pgds-stepper li.bad .pgds-stepper__dot { background: var(--pgds-destructive); border-color: var(--pgds-destructive); color: var(--pgds-n-0); }
+.pgds-stepper.is-ok li.done .pgds-stepper__dot { background: var(--pgds-success); border-color: var(--pgds-success); }
+.pgds-stepper.is-ok li.done + li::before { background: var(--pgds-success); }
+.pgds-stepper .pgds-i { width: 12px; height: 12px; }
+
+/* Native header buttons as PGDS 36px buttons (behaviour untouched) */
+body.pgds-ed .editor-header .components-button { font-family: var(--pgds-font); }
+body.pgds-ed .editor-header :is(.editor-document-tools__left, .editor-header__settings) .components-button.has-icon,
+body.pgds-ed .editor-header .editor-preview-dropdown__toggle,
+body.pgds-ed .editor-header .interface-pinned-items .components-button {
+	width: 36px;
+	min-width: 36px;
+	height: 36px;
+	padding: 6px;
+	justify-content: center;
+	border-radius: var(--pgds-r-md);
+	color: var(--pgds-n-500);
+	background: transparent;
+}
+body.pgds-ed .editor-header :is(.editor-document-tools__left, .editor-header__settings) .components-button.has-icon:hover,
+body.pgds-ed .editor-header .components-button.has-icon.is-pressed,
+body.pgds-ed .editor-header .interface-pinned-items .components-button.is-pressed { background: var(--pgds-n-100); color: var(--pgds-n-900); }
+body.pgds-ed .editor-header .editor-document-tools__inserter-toggle.components-button.has-icon { background: var(--pgds-n-900); color: var(--pgds-n-0); }
+body.pgds-ed .editor-header .editor-document-tools__inserter-toggle.components-button.has-icon:hover { background: var(--pgds-n-700); color: var(--pgds-n-0); }
+body.pgds-ed .editor-header .editor-document-tools__left { gap: var(--pgds-sp-1); }
+body.pgds-ed .editor-header__settings :is(.editor-post-save-draft, .editor-post-publish-button__button, .editor-post-publish-panel__toggle) {
+	height: 36px;
+	padding: 0 14px;
+	box-sizing: border-box;
+	border-radius: var(--pgds-r-md);
+	font: 500 var(--pgds-fs-md)/1 var(--pgds-font);
+	white-space: nowrap;
+	box-shadow: var(--pgds-sh-xs);
+	transition: background var(--pgds-dur) var(--pgds-ease), color var(--pgds-dur) var(--pgds-ease), border-color var(--pgds-dur) var(--pgds-ease);
+}
+body.pgds-ed .editor-header__settings .editor-post-save-draft.components-button { border: 1px solid var(--pgds-n-300); background: var(--pgds-n-0); color: var(--pgds-n-900); }
+body.pgds-ed .editor-header__settings .editor-post-save-draft.components-button:hover:not(:disabled) { background: var(--pgds-n-100); color: var(--pgds-n-900); }
+body.pgds-ed .editor-header__settings :is(.editor-post-publish-button__button, .editor-post-publish-panel__toggle).components-button { border: 1px solid var(--pgds-primary); background: var(--pgds-primary); color: var(--pgds-on-primary); }
+body.pgds-ed .editor-header__settings :is(.editor-post-publish-button__button, .editor-post-publish-panel__toggle).components-button:hover:not(:disabled):not([aria-disabled="true"]) { border-color: var(--pgds-primary-hover); background: var(--pgds-primary-hover); color: var(--pgds-on-primary); }
+body.pgds-ed .editor-header__settings :is(.editor-post-publish-button__button, .editor-post-publish-panel__toggle, .editor-post-save-draft).components-button:is(:disabled, [aria-disabled="true"]) { opacity: .45; cursor: not-allowed; }
+body.pgds-ed .editor-header__settings .editor-post-saved-state { height: 36px; padding: 0 8px; color: var(--pgds-n-500); font-size: var(--pgds-fs-sm); }
+body.pgds-ed .editor-header .components-button:focus-visible { box-shadow: var(--pgds-focus-ring); outline: none; }
+
+/* ---------- Canvas column and banner ---------- */
+body.pgds-ed .interface-interface-skeleton__content { display: flex; flex-direction: column; background: var(--pgds-n-0); }
+body.pgds-ed .interface-interface-skeleton__content > .editor-visual-editor { flex: 1 1 auto; }
+body.pgds-ed .pgds-ed-banner { flex: none; padding: 0 var(--pgds-sp-8); background: var(--pgds-n-0); }
+body.pgds-ed .pgds-ed-banner:empty { display: none; }
+.pgds-banner { display: flex; gap: 10px; align-items: flex-start; max-width: 656px; margin: var(--pgds-sp-10) auto 0; padding: 12px 14px; box-sizing: border-box; border-radius: var(--pgds-r-md); border: 1px solid var(--pgds-n-200); font-size: var(--pgds-fs-md); line-height: 1.5; }
+.pgds-banner .pgds-i { flex: none; margin-top: 2px; }
+.pgds-banner b { font-weight: 700; }
+.pgds-banner--danger { background: var(--pgds-destructive-50); color: var(--pgds-destructive-700); border-color: var(--pgds-destructive-200); }
+.pgds-banner--info { background: var(--pgds-n-50); color: var(--pgds-n-800); border-color: var(--pgds-n-200); }
+.pgds-banner--neutral { background: var(--pgds-n-100); color: var(--pgds-n-800); border-color: var(--pgds-n-300); }
+.pgds-banner--violet { background: var(--pgds-violet-50); color: var(--pgds-violet-700); border-color: var(--pgds-violet-200); }
+/* With a banner, the canvas's top padding shrinks to the mockup's 24px gap under it (editor-mockup.js sets it on the iframe body). */
+
+/* The meta boxes now live in the panel tabs: the drawer under the canvas stays closed and empty. */
+body.pgds-ed .edit-post-meta-boxes-main,
+body.pgds-ed .edit-post-layout__metaboxes { display: none !important; }
+
+/* ---------- Settings panel (mockup .panel: 360px on #fafafa, 320px at ≤1100px) ---------- */
+@media (min-width: 782px) {
+	body.pgds-ed .interface-interface-skeleton__sidebar :is(.interface-complementary-area__fill, .interface-complementary-area) { width: 360px !important; }
+}
+@media (min-width: 782px) and (max-width: 1100px) {
+	body.pgds-ed .interface-interface-skeleton__sidebar :is(.interface-complementary-area__fill, .interface-complementary-area) { width: 320px !important; }
+}
+body.pgds-ed .editor-sidebar :is(h2, h3, h4).pgds-review__title { text-transform: none; letter-spacing: 0; }
+body.pgds-ed .interface-interface-skeleton__sidebar { border-left: 1px solid var(--pgds-n-200); }
+body.pgds-ed .editor-sidebar { background: var(--pgds-n-50); color: var(--pgds-n-900); font-size: var(--pgds-fs-md); --wp-components-color-accent: var(--pgds-n-900); --wp-components-color-accent-darker-10: var(--pgds-n-700); --wp-components-color-accent-darker-20: var(--pgds-n-700); }
+body.pgds-ed .editor-sidebar .editor-sidebar__panel-tabs { background: var(--pgds-n-0); border-bottom: 1px solid var(--pgds-n-200); }
+body.pgds-ed .editor-sidebar__panel { background: var(--pgds-n-50); }
+body.pgds-ed .editor-sidebar__panel > [role="tabpanel"] { display: flex; flex-direction: column; }
+body.pgds-ed .editor-sidebar__panel > [role="tabpanel"] > * { order: 2; }
+body.pgds-ed .editor-sidebar__panel > [role="tabpanel"] > .pgds-ed-panel--tabs { order: -10; }
+body.pgds-ed .editor-sidebar__panel > [role="tabpanel"] > .pgds-ed-panel--review { order: 1; }
+body.pgds-ed .editor-sidebar__panel > [role="tabpanel"] > .pgds-ed-panel--fields { order: 3; }
+body.pgds-ed .editor-sidebar__panel > [role="tabpanel"] > .components-panel__body:not(.pgds-ed-panel) { order: 4; }
+body.pgds-ed .editor-sidebar__panel > [role="tabpanel"] > .edit-post-meta-boxes-area { order: 5; }
+body.pgds-ed .editor-sidebar__panel > [role="tabpanel"] > :is(.pgds-ed-panel--home, .pgds-ed-panel--seo, .pgds-ed-panel--talk) { order: 6; }
+
+/* One tab at a time (Thông tin shows the native panels too). */
+body.pgds-ed[data-pgds-tab="info"] .editor-sidebar__panel > [role="tabpanel"] > :is(.pgds-ed-panel--home, .pgds-ed-panel--seo, .pgds-ed-panel--talk),
+body.pgds-ed[data-pgds-tab="home"] .editor-sidebar__panel > [role="tabpanel"] > :not(.pgds-ed-panel--tabs, .pgds-ed-panel--home),
+body.pgds-ed[data-pgds-tab="seo"] .editor-sidebar__panel > [role="tabpanel"] > :not(.pgds-ed-panel--tabs, .pgds-ed-panel--seo),
+body.pgds-ed[data-pgds-tab="talk"] .editor-sidebar__panel > [role="tabpanel"] > :not(.pgds-ed-panel--tabs, .pgds-ed-panel--talk) { display: none !important; }
+
+/* Panel sections: hairlines between them, 14px 700 titles (mockup .section). */
+body.pgds-ed .editor-sidebar .components-panel__body { border-top: 0; border-bottom: 1px solid var(--pgds-n-200); background: transparent; }
+body.pgds-ed .editor-sidebar .components-panel__body-title { font-family: var(--pgds-font); }
+body.pgds-ed .editor-sidebar .components-panel__body-toggle.components-button { font-size: var(--pgds-fs-md); font-weight: 700; color: var(--pgds-n-900); }
+body.pgds-ed .editor-sidebar .pgds-ed-panel { padding: var(--pgds-sp-4); }
+body.pgds-ed .editor-sidebar .pgds-ed-panel:has(.pgds-ed-slot:empty) { display: none; }
+body.pgds-ed .editor-sidebar .pgds-ed-panel--tabs { position: sticky; top: 0; z-index: 2; padding: 0; background: var(--pgds-n-0); }
+
+/* Tabs (DESIGN.md Panel tabs) */
+.pgds-ptabs { display: flex; gap: var(--pgds-sp-5); padding: 0 var(--pgds-sp-4); background: var(--pgds-n-0); }
+.pgds-ptab { display: inline-flex; align-items: center; gap: 5px; margin: 0; padding: 12px 0; border: 0; background: none; color: var(--pgds-n-500); box-shadow: inset 0 -2px transparent; font: 400 var(--pgds-fs-md)/20px var(--pgds-font); cursor: pointer; white-space: nowrap; }
+.pgds-ptab:hover { color: var(--pgds-n-900); }
+.pgds-ptab[aria-selected="true"] { color: var(--pgds-n-900); font-weight: 600; box-shadow: inset 0 -2px var(--pgds-n-900); }
+.pgds-ptab:focus-visible { outline: none; box-shadow: var(--pgds-focus-ring); border-radius: var(--pgds-r-sm); }
+.pgds-ptab__count { background: var(--pgds-n-900); color: var(--pgds-n-0); border-radius: var(--pgds-r-pill); padding: 0 6px; font-size: 11px; line-height: 16px; font-weight: 700; }
+.pgds-ed-help { margin: 0 0 var(--pgds-sp-3); font-size: var(--pgds-fs-sm); line-height: 1.43; color: var(--pgds-n-500); text-wrap: pretty; }
+
+/* ---------- Meta boxes inside the panel ---------- */
+#pgds-ed-parking { display: none; }
+.pgds-ed-slot { font-family: var(--pgds-font); font-size: var(--pgds-fs-md); line-height: 1.43; color: var(--pgds-n-900); --wp-admin-theme-color: var(--pgds-n-900); }
+.pgds-ed-slot .postbox { min-width: 0; margin: 0; border: 0; background: transparent; box-shadow: none; }
+.pgds-ed-slot .postbox + .postbox { margin-top: var(--pgds-sp-5); padding-top: var(--pgds-sp-5); border-top: 1px solid var(--pgds-n-200); }
+.pgds-ed-slot .postbox-header,
+.pgds-ed-slot .pgds-metabox__return { display: none; }
+.pgds-ed-slot .postbox .inside { margin: 0; padding: 0; }
+.pgds-ed-slot [hidden] { display: none !important; }
+.pgds-ed-slot .pgds-review { max-width: none; }
+body.pgds-ed :is(#pgds_article_meta, .pgds-ed-slot) > .pgds-review:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+/* The review buttons are in the header (editor-mockup.js copies them there). */
+.pgds-ed-slot .pgds-review__actions { display: none; }
+body.pgds-ed #pgds_article_meta .pgds-metabox { max-width: none; }
+body.pgds-ed :is(#pgds_article_meta, .pgds-ed-slot) .pgds-metabox__group { min-width: 0; margin: 0 0 var(--pgds-sp-5); padding: 0 0 var(--pgds-sp-5); border: 0; border-bottom: 1px solid var(--pgds-n-200); }
+body.pgds-ed .pgds-ed-slot > .pgds-metabox__group { margin: 0; padding: 0; border-bottom: 0; }
+body.pgds-ed :is(#pgds_article_meta, .pgds-ed-slot) .pgds-metabox__group legend { float: left; width: 100%; margin: 0 0 var(--pgds-sp-3); padding: 0; font-size: var(--pgds-fs-md); font-weight: 700; line-height: 1.43; }
+body.pgds-ed :is(#pgds_article_meta, .pgds-ed-slot) .pgds-metabox__group legend + * { clear: both; }
+body.pgds-ed :is(#pgds_article_meta, .pgds-ed-slot) .pgds-metabox__group-help,
+body.pgds-ed :is(#pgds_article_meta, .pgds-ed-slot) .description { margin: 5px 0 var(--pgds-sp-3); font-size: var(--pgds-fs-sm); color: var(--pgds-n-500); }
+body.pgds-ed :is(#pgds_article_meta, .pgds-ed-slot) .pgds-metabox__field { margin: 0 0 var(--pgds-sp-4); }
+body.pgds-ed :is(#pgds_article_meta, .pgds-ed-slot) .pgds-metabox__label,
+body.pgds-ed :is(#pgds_article_meta, .pgds-ed-slot) .pgds-metabox__field > label:first-child { display: block; margin: 0 0 6px; font-size: var(--pgds-fs-sm); font-weight: 600; }
+body.pgds-ed :is(#pgds_article_meta, .pgds-ed-slot) :is(input[type="text"], input[type="url"], input[type="number"], input[type="datetime-local"], textarea, select) { box-sizing: border-box; width: 100%; max-width: none; }
+body.pgds-ed :is(#pgds_article_meta, .pgds-ed-slot) :is(input[type="text"], input[type="url"], input[type="number"]) { height: 36px; padding: 0 10px; border: 1px solid var(--pgds-n-300); border-radius: var(--pgds-r-md); font-size: var(--pgds-fs-md); }
+body.pgds-ed :is(#pgds_article_meta, .pgds-ed-slot) textarea { min-height: 88px; padding: 8px 10px; border: 1px solid var(--pgds-n-300); border-radius: var(--pgds-r-md); font-size: var(--pgds-fs-md); line-height: 1.5; }
+body.pgds-ed :is(#pgds_article_meta, .pgds-ed-slot) .pgds-metabox__classification,
+body.pgds-ed :is(#pgds_article_meta, .pgds-ed-slot) .pgds-metabox__emagazine-checklist { margin: 0 0 var(--pgds-sp-5); padding: 12px 14px; border: 1px solid var(--pgds-n-200); border-left-width: 1px; border-radius: var(--pgds-r-lg); background: var(--pgds-n-0); }
+body.pgds-ed :is(#pgds_article_meta, .pgds-ed-slot) .notice.inline { margin: 0 0 var(--pgds-sp-3); }
+
+/* Native controls in the moved boxes, as on the other PGDS surfaces (shell.css rules for #pgds_article_meta). */
+.pgds-ed-slot a { color: var(--pgds-n-900); text-underline-offset: 3px; }
+body.wp-core-ui .pgds-ed-slot select { -webkit-appearance: auto; appearance: auto; box-sizing: border-box; min-height: 0; padding: 0 10px; border: 1px solid var(--pgds-n-300); border-radius: var(--pgds-r-md); background-color: var(--pgds-n-0); background-image: none; box-shadow: none; color: var(--pgds-n-900); font-size: var(--pgds-fs-md); line-height: 1.43; vertical-align: middle; }
+body.wp-core-ui .pgds-ed-slot select:not([multiple]):not([size]) { height: 36px; }
+body.wp-core-ui .pgds-ed-slot :where(input:not([type="checkbox"]):not([type="radio"]), textarea, select):focus { border-color: var(--pgds-n-300); box-shadow: none; outline: none; }
+body.wp-core-ui .pgds-ed-slot :is(input, select, textarea):focus-visible { box-shadow: var(--pgds-focus-ring); outline: none; }
+body.wp-core-ui .pgds-ed-slot input:where([type="checkbox"], [type="radio"]) { -webkit-appearance: auto; appearance: auto; width: 13px; min-width: 0; height: 13px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; accent-color: var(--pgds-n-900); opacity: 1; vertical-align: middle; cursor: pointer; }
+body.wp-core-ui .pgds-ed-slot input:where([type="checkbox"], [type="radio"]):is(:checked, :focus, :disabled) { border: 0; background: none; box-shadow: none; opacity: 1; }
+body.wp-core-ui .pgds-ed-slot input:where([type="checkbox"], [type="radio"])::before { content: none; }
+
+/* ---------- Narrow screens ---------- */
+/* Compact stepper: the three dots, only the current step labelled (the others stay for screen readers). */
+@media (max-width: 1279px) {
+	body.pgds-ed .pgds-stepper li + li::before { width: 14px; margin: 0 6px; }
+	body.pgds-ed .pgds-stepper li:not(.is-focus) .pgds-stepper__label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+	body.pgds-ed .pgds-stepper li:not(.is-focus) { gap: 0; }
+	body.pgds-ed .pgds-ed-saved { display: none; }
+}
+
+/* One row with the reviewer buttons ("Trả bài…", "Duyệt bài") is short of room: the type tag goes (the sidebar's
+   first tab still names the type), and below 1100px the back link keeps only its icon and the stepper tightens. */
+@media (min-width: 961px) and (max-width: 1279px) {
+	body.pgds-ed .editor-header:has(.pgds-ed-actions .pgds-btn) .pgds-ed-tag { display: none; }
+}
+@media (min-width: 961px) and (max-width: 1099px) {
+	body.wp-admin.pgds-shell.pgds-ed .editor-header:has(.pgds-ed-actions .pgds-btn) .pgds-ed-back { width: 32px; padding: 0; justify-content: center; }
+	body.pgds-ed .editor-header:has(.pgds-ed-actions .pgds-btn) .pgds-ed-back .pgds-i { margin: 0; }
+	body.pgds-ed .editor-header:has(.pgds-ed-actions .pgds-btn) .pgds-ed-back__text { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+	body.pgds-ed .editor-header:has(.pgds-ed-actions .pgds-btn) .pgds-stepper li + li::before { width: 10px; margin: 0 4px; }
+}
+
+/* Two rows: row 1 crumb + actions, row 2 the document tools, preview and the settings toggle (left). */
+@media (max-width: 960px) {
+	body.pgds-ed .editor-header { flex-wrap: wrap; gap: 0 var(--pgds-sp-2); padding: 8px var(--pgds-sp-3); }
+	body.pgds-ed .pgds-ed-head { gap: var(--pgds-sp-2); }
+	body.pgds-ed .pgds-ed-head .pgds-ed-crumb { gap: 8px; }
+	body.pgds-ed .pgds-ed-status { display: none; }
+	body.pgds-ed .editor-header__settings,
+	body.pgds-ed .editor-header__settings > .pgds-ed-actions { display: contents; }
+	body.pgds-ed .editor-header__settings > * { order: 3; }
+	body.pgds-ed .editor-header__settings > :is(.editor-post-save-draft, .editor-post-saved-state) { order: 1; }
+	body.pgds-ed .editor-header__settings > .editor-post-publish-button__button,
+	body.pgds-ed .editor-header__settings > .editor-post-publish-panel__toggle { order: 4; }
+	body.pgds-ed .editor-header__settings > .components-dropdown-menu:not(.editor-preview-dropdown) { order: 5; }
+	body.pgds-ed .editor-header__settings:has(.pgds-ed-actions .pgds-btn-primary) > :is(.editor-post-publish-button__button, .editor-post-publish-panel__toggle) { order: 2; }
+	body.pgds-ed .pgds-ed-actions > .pgds-btn-danger { order: 3; }
+	body.pgds-ed .pgds-ed-actions > .pgds-btn-primary { order: 4; }
+	body.pgds-ed .editor-header::after { content: ""; order: 6; flex: 0 0 100%; height: 0; }
+	body.pgds-ed .editor-header__toolbar { order: 7; margin-top: 8px; }
+	body.pgds-ed .editor-header__settings > :is(.editor-preview-dropdown, .editor-header__post-preview-button) { order: 8; margin-top: 8px; }
+	body.pgds-ed .editor-header__settings > .interface-pinned-items { order: 9; margin-top: 8px; margin-right: auto; }
+	body.pgds-ed .pgds-ed-banner { padding: 0 var(--pgds-sp-5); }
+	body.pgds-ed .pgds-banner { margin-top: var(--pgds-sp-6); }
+}
+
+/* Short of room on row 1: the back link keeps only its icon (named "Bài viết"). */
+@media (max-width: 719px) {
+	body.wp-admin.pgds-shell.pgds-ed .pgds-ed-back { width: 32px; padding: 0; justify-content: center; }
+	body.pgds-ed .pgds-ed-back .pgds-i { margin: 0; }
+	body.pgds-ed .pgds-ed-back__text { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+	/* A reviewer's row 1 keeps "Duyệt bài" and ⋮; the plain save and "Trả bài…" move to the right of row 2. */
+	body.pgds-ed .editor-header__settings:has(.pgds-ed-actions .pgds-btn-primary) > :is(.editor-post-publish-button__button, .editor-post-publish-panel__toggle),
+	body.pgds-ed .pgds-ed-actions > .pgds-btn-danger { order: 10; margin-top: 8px; }
+}
+
+/* Phones: no type tag; the secondary "Lưu nháp" moves to the right of row 2. */
+@media (max-width: 599px) {
+	body.pgds-ed .pgds-ed-tag { display: none; }
+	body.pgds-ed .editor-header { padding: 8px 10px; }
+	body.pgds-ed .pgds-stepper li + li::before { width: 6px; margin: 0 3px; }
+	body.pgds-ed .editor-header__settings > :is(.editor-post-save-draft, .editor-post-saved-state) { order: 10; margin-top: 8px; }
+	body.pgds-ed .pgds-ed-actions > .pgds-btn-primary .pgds-i { display: none; }
+	/* Core's phone preview link ("Xem thử") as a 36px icon button; its text stays as the accessible name. */
+	body.pgds-ed .editor-header__settings > .editor-header__post-preview-button.components-button { width: 36px; min-width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: var(--pgds-r-md); font-size: 0; color: var(--pgds-n-500); }
+	body.pgds-ed .editor-header__settings > .editor-header__post-preview-button.components-button::before { content: ""; width: 20px; height: 20px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center / 20px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center / 20px no-repeat; }
+	body.pgds-ed .editor-header__settings > .editor-header__post-preview-button.components-button:hover { background: var(--pgds-n-100); color: var(--pgds-n-900); }
+}

@@ -108,6 +108,9 @@ function pgds_register_cpt_tax() {
 			),
 			'public'       => true,
 			'show_in_rest' => true,
+			// Own capabilities: editors publish teachings directly (plan D12) without publish_posts.
+			'capability_type' => array( 'pgds_teaching', 'pgds_teachings' ),
+			'map_meta_cap' => true,
 			'menu_icon'    => 'dashicons-format-quote',
 			'menu_position' => 21,
 			'supports'     => array( 'title' ),
@@ -128,6 +131,8 @@ function pgds_register_cpt_tax() {
 			'show_ui'      => true,
 			'show_in_menu' => false,
 			'show_in_rest' => true,
+			'capability_type' => array( 'pgds_lunar_note', 'pgds_lunar_notes' ),
+			'map_meta_cap' => true,
 			'menu_icon'    => 'dashicons-calendar-alt',
 			'menu_position' => 22,
 			'supports'     => array( 'title', 'editor' ),
