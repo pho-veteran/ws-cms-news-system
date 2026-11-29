@@ -7,7 +7,9 @@
  * HTTP with each role's auth cookie); role changes; a locked account cannot sign in,
  * loses its sessions and cannot request a reset link, and unlocking restores it; adding
  * a member creates the account with its role and group and a working activation link;
- * the action handlers refuse non-QTV users and bad nonces. All fixtures are removed on exit.
+ * QTV's role, reset-link and lock handlers work as members.js and the plain forms post them;
+ * QTV cannot change or lock their own account and the last active QTV stays QTV and
+ * unlocked; the action handlers refuse non-QTV users and bad nonces. All fixtures are removed on exit.
  */
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -25,6 +27,7 @@ $assert   = static function ( $condition, $message ) use ( &$failures ) {
 
 $original_user = get_current_user_id();
 $users         = array();
+$users_posts   = array();
 $passwords     = array();
 
 $create_user = static function ( $role ) use ( &$users, &$passwords ) {
@@ -76,31 +79,79 @@ $request = static function ( $user_id, $path ) use ( $origin, $host ) {
 };
 
 /**
- * Run an action handler and return the wp_die() status it ended with (0 when it did not die).
+ * Run an action handler as the current user and report how it ended: the wp_die() status
+ * (0 when it did not die), the redirect it sent and any JSON it printed.
+ *
+ * @return array{status:int,location:string,json:array}
  */
-$run_handler = static function ( callable $handler, array $post ) {
-	$die = static function () {
+$run_handler_full = static function ( callable $handler, array $post, $json = false ) {
+	$die      = static function () {
 		return static function ( $message, $title = '', $args = array() ) {
 			unset( $message, $title );
 			throw new RuntimeException( 'wp_die:' . (int) ( is_array( $args ) && isset( $args['response'] ) ? $args['response'] : 500 ) );
 		};
 	};
+	$redirect = static function ( $location ) {
+		throw new RuntimeException( 'redirect:' . $location );
+	};
 	add_filter( 'wp_die_handler', $die, 999 );
 	add_filter( 'wp_die_ajax_handler', $die, 999 );
+	// Ahead of WP-CLI's own wp_redirect handler (priority 10), which only warns.
+	add_filter( 'wp_redirect', $redirect, 1 );
+	if ( $json ) {
+		// wp_send_json() ends with wp_die() under AJAX, which the handler above turns into an exception.
+		add_filter( 'wp_doing_ajax', '__return_true', 999 );
+		$_SERVER['HTTP_ACCEPT'] = 'application/json';
+	}
 	$_POST    = $post;
 	$_REQUEST = $post;
-	$status   = 0;
+	$result   = array(
+		'status'   => 0,
+		'location' => '',
+		'json'     => array(),
+	);
+	ob_start();
 	try {
 		$handler();
 	} catch ( RuntimeException $exception ) {
-		$status = str_starts_with( $exception->getMessage(), 'wp_die:' ) ? (int) substr( $exception->getMessage(), 7 ) : -1;
+		$message = $exception->getMessage();
+		if ( str_starts_with( $message, 'wp_die:' ) ) {
+			$result['status'] = (int) substr( $message, 7 );
+		} elseif ( str_starts_with( $message, 'redirect:' ) ) {
+			$result['location'] = substr( $message, 9 );
+		} else {
+			$result['status'] = -1;
+		}
 	} finally {
+		$output = (string) ob_get_clean();
 		remove_filter( 'wp_die_handler', $die, 999 );
 		remove_filter( 'wp_die_ajax_handler', $die, 999 );
+		remove_filter( 'wp_redirect', $redirect, 1 );
+		remove_filter( 'wp_doing_ajax', '__return_true', 999 );
+		unset( $_SERVER['HTTP_ACCEPT'] );
 		$_POST    = array();
 		$_REQUEST = array();
 	}
-	return $status;
+	$decoded        = json_decode( $output, true );
+	$result['json'] = is_array( $decoded ) ? $decoded : array();
+	return $result;
+};
+$run_handler      = static function ( callable $handler, array $post ) use ( $run_handler_full ) {
+	return $run_handler_full( $handler, $post )['status'];
+};
+
+/**
+ * Treat every other administrator as locked, so the given admin is the last active QTV,
+ * without writing to the real accounts.
+ */
+$only_admin_left = static function ( $keep ) {
+	return static function ( $value, $user_id, $meta_key ) use ( $keep ) {
+		if ( '_pgds_locked' !== $meta_key || (int) $user_id === (int) $keep ) {
+			return $value;
+		}
+		$other = get_userdata( (int) $user_id );
+		return $other && in_array( 'administrator', (array) $other->roles, true ) ? array( 1 ) : $value;
+	};
 };
 
 try {
@@ -217,6 +268,146 @@ try {
 	$assert( abs( time() - (int) get_user_meta( $target, '_pgds_last_login', true ) ) < 5, 'signing in records the time' );
 	$assert( 'Vừa xong' === pgds_member_last_seen( time() ) && 'Chưa đăng nhập' === pgds_member_last_seen( 0 ) && '3 ngày trước' === pgds_member_last_seen( time() - 3 * DAY_IN_SECONDS - HOUR_IN_SECONDS ), '"Hoạt động gần nhất" reads like the mockup' );
 
+	/* ---------- QTV through the action handlers (what members.js and the plain forms post) ---------- */
+	wp_set_current_user( $admin );
+	$result = $run_handler_full(
+		'pgds_handle_member_role',
+		array(
+			'action'   => 'pgds_member_role',
+			'user_id'  => $target,
+			'role'     => 'btv',
+			'_wpnonce' => wp_create_nonce( 'pgds_member_role_' . $target ),
+		),
+		true
+	);
+	$assert( true === ( $result['json']['ok'] ?? null ) && 'btv' === pgds_user_workflow_role( $target ), 'the role handler (JSON) makes a PV a BTV' );
+	$assert( str_contains( (string) ( $result['json']['message'] ?? '' ), 'thành Biên tập viên.' ), 'the role handler answers "Đã đổi … thành Biên tập viên."' );
+	$result = $run_handler_full(
+		'pgds_handle_member_role',
+		array(
+			'action'   => 'pgds_member_role',
+			'user_id'  => $target,
+			'role'     => 'pv',
+			'_wpnonce' => wp_create_nonce( 'pgds_member_role_' . $target ),
+		)
+	);
+	$flash  = pgds_member_take_flash();
+	$assert( 'pv' === pgds_user_workflow_role( $target ) && str_contains( $result['location'], 'page=pgds-members' ) && empty( $flash['error'] ), 'the role handler (plain form) restores PV and returns to Thành viên' );
+	$result = $run_handler_full(
+		'pgds_handle_member_role',
+		array(
+			'action'   => 'pgds_member_role',
+			'user_id'  => $admin,
+			'role'     => 'pv',
+			'_wpnonce' => wp_create_nonce( 'pgds_member_role_' . $admin ),
+		),
+		true
+	);
+	$assert( false === ( $result['json']['ok'] ?? null ) && 'qtv' === pgds_user_workflow_role( $admin ), 'the role handler refuses to change QTV\'s own role' );
+
+	$result = $run_handler_full(
+		'pgds_handle_member_reset',
+		array(
+			'action'   => 'pgds_member_reset',
+			'user_id'  => $target,
+			'_wpnonce' => wp_create_nonce( 'pgds_member_reset_' . $target ),
+		),
+		true
+	);
+	$query  = array();
+	wp_parse_str( (string) wp_parse_url( (string) ( $result['json']['link'] ?? '' ), PHP_URL_QUERY ), $query );
+	$assert( true === ( $result['json']['ok'] ?? null ) && 'rp' === ( $query['action'] ?? '' ) && $login === ( $query['login'] ?? '' ), 'the reset handler (JSON) returns a set-password link for the member' );
+	$assert( check_password_reset_key( (string) ( $query['key'] ?? '' ), $login ) instanceof WP_User, 'the reset link key is valid' );
+	$assert( get_userdata( $target )->display_name === ( $result['json']['name'] ?? '' ) && str_contains( (string) ( $result['json']['message'] ?? '' ), '72 giờ' ), 'the reset handler names the member and the 72-hour lifetime' );
+	$result = $run_handler_full(
+		'pgds_handle_member_reset',
+		array(
+			'action'   => 'pgds_member_reset',
+			'user_id'  => $target,
+			'_wpnonce' => wp_create_nonce( 'pgds_member_reset_' . $target ),
+		)
+	);
+	$flash  = pgds_member_take_flash();
+	$assert( str_contains( $result['location'], 'page=pgds-members' ) && str_contains( (string) ( $flash['reset']['link'] ?? '' ), 'action=rp' ), 'the reset handler (plain form) hands the link to the reset dialog' );
+
+	$post_id = wp_insert_post(
+		array(
+			'post_title'  => 'Bài thử của thành viên bị khóa',
+			'post_status' => 'publish',
+			'post_author' => $target,
+		)
+	);
+	$users_posts[] = $post_id;
+	WP_Session_Tokens::get_instance( $target )->create( time() + HOUR_IN_SECONDS );
+	$result = $run_handler_full(
+		'pgds_handle_member_lock',
+		array(
+			'action'   => 'pgds_member_lock',
+			'user_id'  => $target,
+			'lock'     => '1',
+			'_wpnonce' => wp_create_nonce( 'pgds_member_lock_' . $target ),
+		)
+	);
+	$flash  = pgds_member_take_flash();
+	$assert( pgds_member_is_locked( $target ) && str_contains( $result['location'], 'page=pgds-members' ), 'the lock handler locks the account' );
+	$assert( str_contains( (string) ( $flash['message'] ?? '' ), 'Bài của bạn ấy vẫn giữ tên tác giả.' ), 'the lock handler says the author name stays' );
+	$assert( array() === WP_Session_Tokens::get_instance( $target )->get_all(), 'the lock handler ends every session of the account' );
+	$author = (int) get_post_field( 'post_author', $post_id );
+	$assert( $target === $author && get_userdata( $target )->display_name === get_the_author_meta( 'display_name', $author ), 'a locked member keeps the author name on old articles' );
+	$result = wp_authenticate( $login, $passwords[ $target ] );
+	$assert( is_wp_error( $result ) && str_contains( $result->get_error_message(), 'Tài khoản này đã bị khóa.' ), 'wp-login shows the lock error to the locked member' );
+	$result = $run_handler_full(
+		'pgds_handle_member_lock',
+		array(
+			'action'   => 'pgds_member_lock',
+			'user_id'  => $target,
+			'lock'     => '0',
+			'_wpnonce' => wp_create_nonce( 'pgds_member_lock_' . $target ),
+		)
+	);
+	$flash  = pgds_member_take_flash();
+	$assert( ! pgds_member_is_locked( $target ) && str_contains( (string) ( $flash['message'] ?? '' ), 'Đã mở khóa' ), 'the lock handler unlocks the account' );
+	$assert( wp_authenticate( $login, $passwords[ $target ] ) instanceof WP_User, 'the member signs in again after the unlock' );
+	$run_handler_full(
+		'pgds_handle_member_lock',
+		array(
+			'action'   => 'pgds_member_lock',
+			'user_id'  => $admin,
+			'lock'     => '1',
+			'_wpnonce' => wp_create_nonce( 'pgds_member_lock_' . $admin ),
+		)
+	);
+	$flash = pgds_member_take_flash();
+	$assert( ! pgds_member_is_locked( $admin ) && ! empty( $flash['error'] ), 'the lock handler refuses to lock QTV\'s own account' );
+
+	/* ---------- The last active QTV stays QTV and unlocked ---------- */
+	$admin2 = $create_user( 'administrator' );
+	$assert( ! pgds_member_is_last_admin( $admin2 ), 'an administrator with other active administrators is not the last one' );
+	$alone = $only_admin_left( $admin2 );
+	add_filter( 'get_user_metadata', $alone, 5, 3 );
+	try {
+		$assert( pgds_member_is_last_admin( $admin2 ), 'with every other administrator locked, the account is the last active QTV' );
+		$change = pgds_member_set_role( $admin2, 'btv' );
+		$assert( is_wp_error( $change ) && 'pgds_member_last_admin' === $change->get_error_code() && 'qtv' === pgds_user_workflow_role( $admin2 ), 'the last active QTV cannot be made BTV' );
+		$lock = pgds_member_set_locked( $admin2, true );
+		$assert( is_wp_error( $lock ) && 'pgds_member_last_admin' === $lock->get_error_code(), 'the last active QTV cannot be locked' );
+		$result = $run_handler_full(
+			'pgds_handle_member_role',
+			array(
+				'action'   => 'pgds_member_role',
+				'user_id'  => $admin2,
+				'role'     => 'pv',
+				'_wpnonce' => wp_create_nonce( 'pgds_member_role_' . $admin2 ),
+			),
+			true
+		);
+		$assert( false === ( $result['json']['ok'] ?? null ) && 'qtv' === pgds_user_workflow_role( $admin2 ), 'the role handler refuses to demote the last active QTV' );
+		$assert( true === pgds_member_set_role( $admin2, 'qtv' ), 'keeping the last QTV as QTV is allowed' );
+	} finally {
+		remove_filter( 'get_user_metadata', $alone, 5 );
+	}
+	$assert( true === pgds_member_set_role( $admin2, 'btv' ) && 'btv' === pgds_user_workflow_role( $admin2 ), 'with another active QTV, an administrator can be made BTV' );
+
 	/* ---------- Handlers refuse non-QTV users and bad nonces ---------- */
 	foreach ( array( $editor, $reporter ) as $user_id ) {
 		wp_set_current_user( $user_id );
@@ -262,6 +453,9 @@ try {
 	$assert( false, $exception->getMessage() );
 } finally {
 	wp_set_current_user( $original_user );
+	foreach ( $users_posts as $post_id ) {
+		wp_delete_post( (int) $post_id, true );
+	}
 	require_once ABSPATH . 'wp-admin/includes/user.php';
 	foreach ( $users as $user_id ) {
 		wp_delete_user( $user_id );

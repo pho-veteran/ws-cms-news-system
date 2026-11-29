@@ -19,17 +19,21 @@
 		const text = document.createElement( 'span' );
 		text.textContent = message;
 		box.append( text );
-		root.replaceChildren( box );
+		// An open modal dialog sits in the top layer above the page, so the toast goes inside it.
+		const host = document.querySelector( 'dialog[open]' ) || root;
+		document.querySelectorAll( '.pgds-toast' ).forEach( ( old ) => old.remove() );
+		host.append( box );
 		window.clearTimeout( toastTimer );
-		toastTimer = window.setTimeout( () => root.replaceChildren(), 4200 );
+		toastTimer = window.setTimeout( () => box.remove(), 4200 );
 	};
 
 	if ( root && root.firstElementChild ) {
 		toastTimer = window.setTimeout( () => root.replaceChildren(), 4200 );
 	}
 
+	// `form.action` would return the hidden <input name="action">, so read the attribute.
 	const post = async ( form ) => {
-		const response = await window.fetch( form.action, {
+		const response = await window.fetch( form.getAttribute( 'action' ), {
 			method: 'POST',
 			body: new window.FormData( form ),
 			credentials: 'same-origin',
@@ -57,25 +61,29 @@
 		} );
 	} );
 
-	/* "Đặt lại MK": create the link, copy it, fall back to a dialog that shows it. */
+	/* "Đặt lại MK": create the link, show it with "Sao chép" and try to copy it straight away. */
 	const linkDialog = document.getElementById( 'pgds-member-link' );
 	document.querySelectorAll( '[data-pgds-member-reset]' ).forEach( ( form ) => {
 		form.addEventListener( 'submit', async ( event ) => {
+			if ( ! linkDialog ) {
+				return;
+			}
 			event.preventDefault();
+			let data;
 			try {
-				const data = await post( form );
-				try {
-					await window.navigator.clipboard.writeText( data.link );
-					toast( data.message );
-				} catch {
-					if ( linkDialog ) {
-						linkDialog.querySelector( '.pgds-modal__title' ).textContent = 'Link đặt lại mật khẩu cho ' + data.name;
-						linkDialog.querySelector( 'input' ).value = data.link;
-						linkDialog.showModal();
-					}
-				}
+				data = await post( form );
 			} catch ( error ) {
 				toast( error.message, true );
+				return;
+			}
+			linkDialog.querySelector( '.pgds-modal__title' ).textContent = 'Link đặt lại mật khẩu cho ' + data.name;
+			linkDialog.querySelector( 'input' ).value = data.link;
+			linkDialog.showModal();
+			try {
+				await window.navigator.clipboard.writeText( data.link );
+				toast( data.message );
+			} catch {
+				// The link stays on screen; "Sao chép" or a manual copy still works.
 			}
 		} );
 	} );
@@ -163,12 +171,18 @@
 			return;
 		}
 		const input = button.parentElement.querySelector( 'input' );
+		const done = 'Link kích hoạt' === input.getAttribute( 'aria-label' ) ? 'Đã sao chép link kích hoạt.' : 'Đã sao chép link đặt lại mật khẩu.';
 		try {
 			await window.navigator.clipboard.writeText( input.value );
-			toast( 'Đã sao chép link kích hoạt.' );
+			toast( done );
 		} catch {
 			input.select();
-			toast( 'Chưa sao chép được. Hãy chọn link và sao chép thủ công.', true );
+			// Older browsers and plain-http hosts have no async clipboard.
+			if ( document.execCommand && document.execCommand( 'copy' ) ) {
+				toast( done );
+			} else {
+				toast( 'Chưa sao chép được. Hãy chọn link và sao chép thủ công.', true );
+			}
 		}
 	} );
 } )();

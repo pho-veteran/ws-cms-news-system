@@ -55,6 +55,26 @@ function pgds_member_is_locked( $user_id ) {
 }
 
 /**
+ * Whether an account is the last unlocked Quản trị viên, who must stay QTV and unlocked.
+ *
+ * @param int $user_id User ID.
+ * @return bool
+ */
+function pgds_member_is_last_admin( $user_id ) {
+	$user = get_userdata( (int) $user_id );
+	if ( ! $user || ! in_array( 'administrator', (array) $user->roles, true ) || pgds_member_is_locked( $user->ID ) ) {
+		return false;
+	}
+	foreach ( get_users( array( 'role' => 'administrator', 'fields' => 'ID' ) ) as $other ) {
+		if ( (int) $other !== (int) $user->ID && ! pgds_member_is_locked( (int) $other ) ) {
+			return false;
+		}
+	}
+
+	return true;
+}
+
+/**
  * Lock or unlock an account. Locking signs the member out everywhere.
  *
  * @param int  $user_id User ID.
@@ -68,6 +88,9 @@ function pgds_member_set_locked( $user_id, $locked ) {
 	}
 	if ( $user_id === get_current_user_id() ) {
 		return new WP_Error( 'pgds_member_self', 'Không thể khóa tài khoản của chính bạn.' );
+	}
+	if ( $locked && pgds_member_is_last_admin( $user_id ) ) {
+		return new WP_Error( 'pgds_member_last_admin', 'Phải còn ít nhất một Quản trị viên đang hoạt động.' );
 	}
 
 	if ( $locked ) {
@@ -98,6 +121,9 @@ function pgds_member_set_role( $user_id, $role_key ) {
 	}
 	if ( (int) $user->ID === get_current_user_id() ) {
 		return new WP_Error( 'pgds_member_self', 'Không thể đổi vai trò của chính bạn.' );
+	}
+	if ( 'qtv' !== $role_key && pgds_member_is_last_admin( $user->ID ) ) {
+		return new WP_Error( 'pgds_member_last_admin', 'Phải còn ít nhất một Quản trị viên đang hoạt động.' );
 	}
 
 	$user->set_role( $roles[ $role_key ]['role'] );
@@ -676,15 +702,15 @@ function pgds_render_member_drawer( array $flash ) {
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="pgds-drawer__form" novalidate data-pgds-member-add>
 				<div class="pgds-drawer__body">
 					<?php pgds_member_form_fields( 'pgds_member_add', 'pgds_member_add' ); ?>
-					<div class="pgds-field"><label class="pgds-label" for="m-name"><span>Họ và tên <span class="pgds-req">*</span></span></label><input class="pgds-input" id="m-name" name="name" autocomplete="off" required value="<?php echo esc_attr( $value( 'name' ) ); ?>"></div>
-					<div class="pgds-field<?php echo 'email' === $field ? ' is-error' : ''; ?>"><label class="pgds-label" for="m-email"><span>Email <span class="pgds-req">*</span></span></label><input class="pgds-input" id="m-email" name="email" type="email" autocomplete="off" required value="<?php echo esc_attr( $value( 'email' ) ); ?>"><p class="pgds-help">Dùng để đăng nhập và đặt lại mật khẩu. Hệ thống không gửi thư.</p></div>
-					<div class="pgds-field<?php echo 'login' === $field ? ' is-error' : ''; ?>"><label class="pgds-label" for="m-login"><span>Tên đăng nhập</span></label><input class="pgds-input" id="m-login" name="login" placeholder="Tự tạo từ email" autocomplete="off" value="<?php echo esc_attr( $value( 'login' ) ); ?>"></div>
-					<fieldset class="pgds-field pgds-fieldset"><legend class="pgds-label"><span>Vai trò <span class="pgds-req">*</span></span></legend><div class="pgds-role-cards">
+					<div class="pgds-field"><label class="pgds-label" for="m-name">Họ và tên <span class="pgds-req">*</span></label><input class="pgds-input" id="m-name" name="name" autocomplete="off" required value="<?php echo esc_attr( $value( 'name' ) ); ?>"></div>
+					<div class="pgds-field<?php echo 'email' === $field ? ' is-error' : ''; ?>"><label class="pgds-label" for="m-email">Email <span class="pgds-req">*</span></label><input class="pgds-input" id="m-email" name="email" type="email" autocomplete="off" required value="<?php echo esc_attr( $value( 'email' ) ); ?>"><p class="pgds-help">Dùng để đăng nhập và đặt lại mật khẩu. Hệ thống không gửi thư.</p></div>
+					<div class="pgds-field<?php echo 'login' === $field ? ' is-error' : ''; ?>"><label class="pgds-label" for="m-login">Tên đăng nhập</label><input class="pgds-input" id="m-login" name="login" placeholder="Tự tạo từ email" autocomplete="off" value="<?php echo esc_attr( $value( 'login' ) ); ?>"></div>
+					<fieldset class="pgds-field pgds-fieldset"><legend class="pgds-label">Vai trò <span class="pgds-req">*</span></legend><div class="pgds-role-cards">
 						<?php foreach ( pgds_member_roles() as $key => $definition ) : ?>
 							<label class="pgds-role-card"><input type="radio" name="role" value="<?php echo esc_attr( $key ); ?>"<?php checked( $value( 'role', 'pv' ), $key ); ?>><span><b><?php echo esc_html( $definition['label'] ); ?></b><small><?php echo esc_html( $definition['desc'] ); ?></small></span></label>
 						<?php endforeach; ?>
 					</div></fieldset>
-					<div class="pgds-field"><label class="pgds-label" for="m-group"><span>Nhóm / lớp</span> <span class="pgds-counter">không bắt buộc</span></label><input class="pgds-input" id="m-group" name="group" list="m-groups" autocomplete="off" value="<?php echo esc_attr( $value( 'group' ) ); ?>"><datalist id="m-groups">
+					<div class="pgds-field"><label class="pgds-label" for="m-group">Nhóm / lớp <span class="pgds-counter">không bắt buộc</span></label><input class="pgds-input" id="m-group" name="group" list="m-groups" autocomplete="off" value="<?php echo esc_attr( $value( 'group' ) ); ?>"><datalist id="m-groups">
 						<?php foreach ( pgds_member_groups() as $group ) : ?>
 							<option value="<?php echo esc_attr( $group ); ?>">
 						<?php endforeach; ?>

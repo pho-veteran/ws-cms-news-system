@@ -14,7 +14,7 @@
 
 /* ---------- Refusal screen (non-QTV) ---------- */
 .pgds-page > .pgds-empty { padding: 56px var(--pgds-sp-6); text-align: center; color: var(--pgds-n-500); }
-.pgds-page > .pgds-empty strong { display: block; color: var(--pgds-n-900); font-size: var(--pgds-fs-lg); margin-bottom: 4px; }
+.pgds-page > .pgds-empty strong { display: block; color: var(--pgds-n-900); font-size: var(--pgds-fs-lg); font-weight: 700; margin-bottom: 4px; }
 
 /* ---------- Table ---------- */
 .pgds-tbl-wrap { background: var(--pgds-n-0); border: 1px solid var(--pgds-n-200); border-radius: var(--pgds-r-lg); overflow-x: auto; box-shadow: none; }
@@ -24,6 +24,9 @@
 .pgds-tbl tr:last-child td { border-bottom: 0; }
 .pgds-tbl tr.is-locked td,
 .pgds-tbl tr.is-locked .pgds-who b { color: var(--pgds-n-500); }
+/* The role select of a locked row is muted too, at rest and on hover or focus (shell.css sets n-900). */
+body.wp-core-ui .pgds-tbl tr.is-locked select,
+body.wp-core-ui .pgds-tbl tr.is-locked select:is(:hover, :focus, :active) { color: var(--pgds-n-500); }
 .pgds-tbl td:last-child { white-space: nowrap; }
 .pgds-tbl form { margin: 0; }
 .pgds-tbl .pgds-row-actions { display: flex; gap: 6px; flex-wrap: nowrap; justify-content: flex-start; }
@@ -33,8 +36,7 @@
 .pgds-members .pgds-avatar { color: var(--pgds-n-800); }
 
 /* ---------- Controls ---------- */
-body.pgds-shell .pgds-input,
-body.pgds-shell .pgds-select {
+body.pgds-shell .pgds-input {
 	box-sizing: border-box;
 	width: 100%;
 	height: 36px;
@@ -50,17 +52,16 @@ body.pgds-shell .pgds-select {
 	line-height: 1.43;
 	box-shadow: none;
 }
-body.pgds-shell .pgds-select { padding-right: 28px; max-width: none; }
-body.pgds-shell .pgds-select:disabled,
+/* Selects and radios are the native controls styled by shell.css (appearance:auto, no chevron image). */
 body.pgds-shell .pgds-input:disabled { background-color: var(--pgds-n-100); color: var(--pgds-n-500); }
-body.pgds-shell .pgds-input:focus,
-body.pgds-shell .pgds-select:focus { border-color: var(--pgds-n-300); box-shadow: var(--pgds-focus-ring); outline: none; }
+body.pgds-shell .pgds-input:focus { border-color: var(--pgds-n-300); box-shadow: var(--pgds-focus-ring); outline: none; }
 body.pgds-shell .pgds-input::placeholder { color: var(--pgds-n-500); opacity: 1; }
 .pgds-field { margin: 0 0 var(--pgds-sp-4); }
 .pgds-field:last-child { margin-bottom: 0; }
 .pgds-fieldset { border: 0; padding: 0; margin: 0 0 var(--pgds-sp-4); min-width: 0; }
+/* The browser's 2px legend padding, as in the mockup. */
+.pgds-fieldset > legend.pgds-label { padding: 0 2px; }
 .pgds-label { display: flex; justify-content: space-between; gap: var(--pgds-sp-2); margin-bottom: 6px; padding: 0; font-weight: 600; font-size: var(--pgds-fs-sm); line-height: 1.43; color: var(--pgds-n-900); }
-.pgds-fieldset > legend.pgds-label { width: 100%; }
 .pgds-req { color: var(--pgds-destructive); }
 .pgds-counter { font-weight: 400; color: var(--pgds-n-500); }
 .pgds-help { font-size: var(--pgds-fs-sm); line-height: 1.43; color: var(--pgds-n-500); margin: 5px 0 0; }
@@ -78,8 +79,9 @@ dialog.pgds-drawer {
 	position: fixed;
 	inset: 0 0 0 auto;
 	box-sizing: border-box;
-	width: min(460px, 100vw);
-	max-width: 100vw;
+	/* % of the viewport without its scrollbar (100vw would push the panel past the left edge). */
+	width: min(460px, 100%);
+	max-width: 100%;
 	height: 100%;
 	max-height: none;
 	margin: 0;
@@ -103,13 +105,18 @@ dialog.pgds-drawer::backdrop { background: var(--pgds-backdrop); }
 .pgds-role-cards { display: grid; gap: var(--pgds-sp-2); }
 .pgds-role-card { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--pgds-n-300); border-radius: var(--pgds-r-md); cursor: pointer; }
 .pgds-role-card:has(input:checked) { border-color: var(--pgds-primary); box-shadow: inset 0 0 0 1px var(--pgds-primary); }
-.pgds-role-card input[type="radio"] { margin: 3px 0 0; accent-color: var(--pgds-n-900); }
-.pgds-role-card b { display: block; font-weight: 600; }
+/* The browser's own radio margins (3px 3px 0 5px), as in the mockup; shell.css zeroes them inside labels. */
+body.wp-core-ui .pgds-role-card input[type="radio"] { margin: 3px 3px 0 5px; accent-color: var(--pgds-n-900); }
+.pgds-role-card b { display: block; font-weight: 700; }
 .pgds-role-card small { color: var(--pgds-n-500); font-size: var(--pgds-fs-sm); }
-.pgds-linkbox { display: flex; gap: 6px; margin-top: var(--pgds-sp-3); }
-.pgds-linkbox .pgds-input { flex: 1; font-family: ui-monospace, Consolas, monospace; font-size: var(--pgds-fs-sm); }
+.pgds-linkbox { display: flex; gap: 6px; }
+.pgds-modal .pgds-linkbox { margin-top: var(--pgds-sp-3); }
+body.pgds-shell .pgds-linkbox .pgds-input { flex: 1; font-family: ui-monospace, Consolas, monospace; font-size: var(--pgds-fs-sm); }
 .pgds-success-box { background: var(--pgds-success-50); border: 1px solid var(--pgds-n-200); border-radius: var(--pgds-r-md); padding: var(--pgds-sp-4); }
-.pgds-success-box strong { display: block; }
+.pgds-success-box strong { display: block; font-weight: 700; }
+
+/* A link styled as a button ("Thêm người tiếp theo") keeps the 36px border-box height of <button>. */
+a.pgds-btn { box-sizing: border-box; }
 
 /* ---------- Toast ---------- */
 .pgds-toast { position: fixed; bottom: var(--pgds-sp-6); left: 50%; transform: translateX(-50%); z-index: 100000; display: flex; gap: 8px; align-items: center; max-width: min(640px, 92vw); padding: 11px 16px; border-radius: var(--pgds-r-md); background: var(--pgds-primary); color: var(--pgds-on-primary); box-shadow: var(--pgds-sh-modal); font-size: var(--pgds-fs-md); line-height: 1.43; animation: pgds-toast-in .3s var(--pgds-ease); }
@@ -122,8 +129,6 @@ dialog.pgds-drawer::backdrop { background: var(--pgds-backdrop); }
 
 /* ---------- Narrow screens: the table becomes stacked cards ---------- */
 @media (max-width: 860px) {
-	.pgds-members .pgds-page-actions { width: 100%; }
-	.pgds-members .pgds-page-actions .pgds-btn-primary { order: -1; }
 	.pgds-tbl thead { display: none; }
 	.pgds-tbl, .pgds-tbl tbody, .pgds-tbl tr, .pgds-tbl td { display: block; width: 100%; box-sizing: border-box; }
 	.pgds-tbl tr { padding: var(--pgds-sp-3) var(--pgds-sp-4); border-bottom: 1px solid var(--pgds-n-200); }
