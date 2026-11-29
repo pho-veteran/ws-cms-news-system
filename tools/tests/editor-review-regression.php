@@ -11,7 +11,9 @@
  * (review section, reason dialog before the script, trimmed panels, the proposed time handed
  * to QTV's editor without touching post_date); QTV scheduling over REST (the proposal is
  * cleared, the review section reads "Hẹn giờ"), a returned draft floating again after a
- * QTV-style save wrote a date, and a take-down keeping its date. All fixtures are removed on exit.
+ * QTV-style save wrote a date, and a take-down keeping its date; one "Gửi cho" rule shared
+ * with the article list (BTV-only candidates, "Gửi cho tôi" after PV's meta-box save, REST
+ * writes for the author or a reviewer only). All fixtures are removed on exit.
  */
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -377,6 +379,80 @@ try {
 	$assert( str_contains( $controls( $draft ), 'name="pgds_assignee"' ), 'PV on Bị trả lại: "Gửi cho" select' );
 	delete_post_meta( $draft, '_pgds_return_note' );
 	delete_post_meta( $draft, '_pgds_assignee' );
+
+	/* ---------- One "Gửi cho" rule for the list and the meta box (review of #77) ---------- */
+	$editor_admin = $create_user( 'editor' );
+	( new WP_User( $editor_admin ) )->add_role( 'administrator' );
+	$candidates = array_map( 'intval', wp_list_pluck( pgds_assignable_reviewers(), 'ID' ) );
+	$assert( in_array( $editor, $candidates, true ) && in_array( $second_editor, $candidates, true ) && ! in_array( $admin, $candidates, true ) && ! in_array( $editor_admin, $candidates, true ) && ! in_array( $reporter, $candidates, true ), 'assignee candidates are BTV only: administrators, also with the editor role, are left out' );
+	wp_set_current_user( $reporter );
+	$html    = $controls( $draft );
+	$options = preg_match_all( '/<option value="(\d+)"/', $html, $option_match ) ? array_map( 'intval', $option_match[1] ) : array();
+	$assert( array_merge( array( 0 ), $candidates ) === $options, 'the meta-box select lists Ban biên tập then exactly pgds_assignable_reviewers()' );
+	$assert( 0 === $save_assignee( $draft, $editor_admin ), 'an editor who is also an administrator saves as 0 (Ban biên tập)' );
+
+	// Gutenberg saves the meta boxes after the post: PV picks the editor and submits in one go.
+	$addressed = $create_article( $reporter, 'article', 'draft' );
+	wp_update_post(
+		array(
+			'ID'          => $addressed,
+			'post_status' => 'pending',
+		)
+	);
+	clean_post_cache( $addressed );
+	delete_post_meta( $addressed, '_pgds_submitted_at' );
+	$version = pgds_notifications_version();
+	$assert( 'pending' === get_post_status( $addressed ) && $second_editor === $save_assignee( $addressed, $second_editor ), 'PV\'s meta-box save right after submitting stores the chosen editor' );
+	$assert( '' !== (string) get_post_meta( $addressed, '_pgds_submitted_at', true ) && pgds_notifications_version() !== $version, 'addressing a pending article restamps _pgds_submitted_at and bumps the notifications version' );
+	$mine_filters = array(
+		's'      => '',
+		'type'   => '',
+		'cat'    => '',
+		'author' => 0,
+		'mine'   => true,
+		'paged'  => 1,
+	);
+	$mine_ids     = static function ( $user_id ) use ( $mine_filters ) {
+		$args                   = pgds_article_list_query_args( 'pending', $mine_filters, 'btv', $user_id );
+		$args['posts_per_page'] = -1;
+		$args['fields']         = 'ids';
+		return array_map( 'intval', ( new WP_Query( $args ) )->posts );
+	};
+	$assert( in_array( $addressed, $mine_ids( $second_editor ), true ) && ! in_array( $addressed, $mine_ids( $editor ), true ), '"Gửi cho tôi" shows the article to the chosen editor only' );
+	$list = $fetch( $second_editor, 'wp-admin/admin.php?page=pgds-articles&status=pending&mine=1' );
+	$assert( str_contains( $list, esc_html( get_the_title( $addressed ) ) ), 'the chosen editor\'s "Gửi cho tôi" list page shows the article' );
+	$list = $fetch( $editor, 'wp-admin/admin.php?page=pgds-articles&status=pending&mine=1' );
+	$assert( '' !== $list && ! str_contains( $list, esc_html( get_the_title( $addressed ) ) ), 'another editor\'s "Gửi cho tôi" list page leaves it out' );
+	$assert( $second_editor === $save_assignee( $addressed, $second_editor ), 'saving the same editor again keeps it' );
+	wp_set_current_user( $editor );
+	pgds_workflow_approve( $addressed );
+	clean_post_cache( $addressed );
+	wp_set_current_user( $reporter );
+	$assert( $second_editor === $save_assignee( $addressed, $editor ), 'the meta box does not readdress an approved article' );
+
+	// REST: the author or a reviewer who can edit the article may write it; nobody else.
+	$outsider = $create_user( 'author' );
+	( new WP_User( $outsider ) )->add_cap( 'edit_others_posts' );
+	$rest_target = $create_article( $reporter, 'article', 'draft' );
+	wp_set_current_user( $outsider );
+	$assert( current_user_can( 'edit_post', $rest_target ) && ! current_user_can( 'pgds_review_posts' ), 'fixture: the outsider can edit the article but is neither its author nor a reviewer' );
+	$response = $rest_update( $rest_target, array( 'meta' => array( '_pgds_assignee' => $editor ) ) );
+	clean_post_cache( $rest_target );
+	$assert( $response->is_error() && 0 === (int) get_post_meta( $rest_target, '_pgds_assignee', true ), 'a non-author non-reviewer cannot write _pgds_assignee over REST' . ( $response->is_error() ? ' (' . $response->as_error()->get_error_code() . ')' : '' ) );
+	$foreign = $create_article( $second_editor, 'article', 'draft' );
+	$assert( ! pgds_user_can_write_assignee( $outsider, $rest_target ) && pgds_user_can_write_assignee( $reporter, $rest_target ) && pgds_user_can_write_assignee( $editor, $rest_target ) && ! pgds_user_can_write_assignee( $reporter, $foreign ), 'write rule: author yes, reviewer yes, outsider no, a reporter on someone else\'s article no' );
+	wp_set_current_user( $reporter );
+	$response = $rest_update( $rest_target, array( 'meta' => array( '_pgds_assignee' => $editor ) ) );
+	clean_post_cache( $rest_target );
+	$assert( ! $response->is_error() && $editor === (int) get_post_meta( $rest_target, '_pgds_assignee', true ), 'the author writes _pgds_assignee over REST' . ( $response->is_error() ? ' (' . $response->as_error()->get_error_message() . ')' : '' ) );
+	wp_set_current_user( $editor );
+	$response = $rest_update( $rest_target, array( 'meta' => array( '_pgds_assignee' => $second_editor ) ) );
+	clean_post_cache( $rest_target );
+	$assert( ! $response->is_error() && $second_editor === (int) get_post_meta( $rest_target, '_pgds_assignee', true ), 'a reviewer writes _pgds_assignee over REST' . ( $response->is_error() ? ' (' . $response->as_error()->get_error_message() . ')' : '' ) );
+	$response = $rest_update( $rest_target, array( 'meta' => array( '_pgds_assignee' => $editor_admin ) ) );
+	clean_post_cache( $rest_target );
+	$assert( 0 === (int) get_post_meta( $rest_target, '_pgds_assignee', true ), 'REST stores an administrator-editor as 0 (pgds_sanitize_assignee)' );
+	wp_set_current_user( $reporter );
 
 	/* ---------- Editor page over HTTP ---------- */
 	$page = $fetch( $editor, 'wp-admin/post.php?post=' . $pending . '&action=edit' );

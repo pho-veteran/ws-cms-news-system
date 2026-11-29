@@ -32,7 +32,29 @@ function pgds_sanitize_assignee( $value ) {
 }
 
 /**
- * Register `_pgds_assignee`: whoever may edit the article may address it.
+ * Whether a user may write `_pgds_assignee` on an article over REST: they can edit it and they
+ * are its author or a reviewer. The reporter's meta-box path (editor-review.php) is checked
+ * there.
+ *
+ * @param int $user_id User ID.
+ * @param int $post_id Post ID; 0 when the article is being created.
+ * @return bool
+ */
+function pgds_user_can_write_assignee( $user_id, $post_id ) {
+	$user_id = (int) $user_id;
+	if ( ! $post_id ) {
+		return user_can( $user_id, 'edit_posts' );
+	}
+	$post = get_post( $post_id );
+	if ( ! $post || ! user_can( $user_id, 'edit_post', $post->ID ) ) {
+		return false;
+	}
+
+	return (int) $post->post_author === $user_id || user_can( $user_id, 'pgds_review_posts' );
+}
+
+/**
+ * Register `_pgds_assignee`: the author or a reviewer who may edit the article may address it.
  */
 function pgds_register_assignee_meta() {
 	register_post_meta(
@@ -53,7 +75,7 @@ function pgds_register_assignee_meta() {
 			'auth_callback'     => static function ( $allowed, $meta_key, $post_id, $user_id ) {
 				unset( $allowed, $meta_key );
 
-				return $post_id ? user_can( $user_id, 'edit_post', $post_id ) : user_can( $user_id, 'edit_posts' );
+				return pgds_user_can_write_assignee( $user_id, $post_id );
 			},
 		)
 	);

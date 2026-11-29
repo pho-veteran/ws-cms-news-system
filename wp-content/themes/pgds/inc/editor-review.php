@@ -294,48 +294,12 @@ function pgds_review_approved_text( $post_id ) {
 	return trim( ( $user ? $user->display_name : 'Biên tập viên' ) . ( $time ? ' · ' . wp_date( 'H:i d/m/Y', $time ) : '' ) );
 }
 
-/**
- * Users a reporter can send an article to: the editors (WordPress `editor` role).
- *
- * @return WP_User[]
+/*
+ * "Gửi cho" uses the rules of admin-articles.php: the candidates are
+ * pgds_assignable_reviewers() (workflow role BTV, so administrators are left out) and every
+ * stored value goes through pgds_sanitize_assignee(). The meta box is the reporter's path;
+ * REST writes are limited by the `_pgds_assignee` auth_callback there.
  */
-function pgds_review_assignee_candidates() {
-	return get_users(
-		array(
-			'role'    => 'editor',
-			'orderby' => 'display_name',
-			'order'   => 'ASC',
-		)
-	);
-}
-
-/**
- * Validate an assignee: an editor's user ID, or 0 for "Ban biên tập".
- *
- * Used on the meta-box save path only, which accepts writes from PV. Phase 3 (#78) registers
- * `_pgds_assignee` over REST with a different candidate set and write rule; when its
- * `pgds_sanitize_assignee()` exists it is applied on top of this check, so the two agree
- * on the stored value only. The candidate list and the write rule are unified in the
- * Phase 3 merge.
- *
- * @param mixed $value Raw value.
- * @return int
- */
-function pgds_review_validate_assignee( $value ) {
-	$user_id = absint( $value );
-	if ( ! $user_id ) {
-		return 0;
-	}
-	$user = get_userdata( $user_id );
-	if ( ! $user || ! in_array( 'editor', (array) $user->roles, true ) ) {
-		return 0;
-	}
-	if ( function_exists( 'pgds_sanitize_assignee' ) ) {
-		return (int) pgds_sanitize_assignee( $user_id );
-	}
-
-	return $user_id;
-}
 
 /**
  * Whether the current user gets "Gửi cho" on an article: PV, on draft and returned ones.
@@ -351,12 +315,30 @@ function pgds_review_shows_assignee( WP_Post $post ) {
 }
 
 /**
+ * Whether the reporter's meta-box save may write "Gửi cho" on an article.
+ *
+ * The select is shown on draft and returned articles only. Gutenberg saves the meta boxes
+ * after the post itself, so when the reporter picks an editor and presses "Gửi để duyệt" the
+ * save arrives with the article already pending: that status is accepted too. Approved,
+ * scheduled and published articles are not.
+ *
+ * @param WP_Post $post Post.
+ * @return bool
+ */
+function pgds_review_accepts_assignee( WP_Post $post ) {
+	return 'post' === $post->post_type
+		&& 'pv' === pgds_user_workflow_role()
+		&& current_user_can( 'edit_post', $post->ID )
+		&& in_array( pgds_article_status_of( $post ), array( 'draft', 'returned', 'pending' ), true );
+}
+
+/**
  * "Gửi cho" section of the reporter (mockup editor.js, `showAssignee`).
  *
  * @param WP_Post $post Post.
  */
 function pgds_render_assignee_control( WP_Post $post ) {
-	$current = (int) get_post_meta( $post->ID, '_pgds_assignee', true );
+	$current = pgds_sanitize_assignee( get_post_meta( $post->ID, '_pgds_assignee', true ) );
 	?>
 	<section class="pgds-review" data-pgds-assignee aria-labelledby="pgds-assignee-title">
 		<h3 class="pgds-review__title" id="pgds-assignee-title">Gửi cho</h3>
@@ -365,7 +347,7 @@ function pgds_render_assignee_control( WP_Post $post ) {
 			<input type="hidden" name="pgds_assignee_present" value="1">
 			<select class="pgds-review__select" id="pgds-assignee" name="pgds_assignee" aria-describedby="pgds-assignee-help">
 				<option value="0"<?php selected( 0, $current ); ?>>Ban biên tập (BTV nào trực cũng nhận)</option>
-				<?php foreach ( pgds_review_assignee_candidates() as $user ) : ?>
+				<?php foreach ( pgds_assignable_reviewers() as $user ) : ?>
 					<option value="<?php echo (int) $user->ID; ?>"<?php selected( (int) $user->ID, $current ); ?>><?php echo esc_html( $user->display_name ); ?></option>
 				<?php endforeach; ?>
 			</select>
@@ -393,10 +375,10 @@ function pgds_save_review_assignee( $post_id, $post ) {
 		return;
 	}
 	$nonce = sanitize_text_field( wp_unslash( $_POST['pgds_meta_nonce'] ) );
-	if ( ! wp_verify_nonce( $nonce, 'pgds_meta_save' ) || ! current_user_can( 'edit_post', $post_id ) || 'pv' !== pgds_user_workflow_role() ) {
+	if ( ! wp_verify_nonce( $nonce, 'pgds_meta_save' ) || ! pgds_review_accepts_assignee( $post ) ) {
 		return;
 	}
-	$assignee = pgds_review_validate_assignee( wp_unslash( $_POST['pgds_assignee'] ) );
+	$assignee = pgds_sanitize_assignee( sanitize_text_field( wp_unslash( $_POST['pgds_assignee'] ) ) );
 	// phpcs:enable WordPress.Security.NonceVerification.Missing
 
 	update_post_meta( $post_id, '_pgds_assignee', $assignee );
