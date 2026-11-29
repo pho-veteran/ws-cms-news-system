@@ -5,12 +5,14 @@
  *
  * Only QTV opens the members page (others get the refusal screen with HTTP 403, over
  * HTTP with each role's auth cookie); role changes; a locked account cannot sign in (password
- * or application password), loses its sessions and pending activation / reset keys, cannot
- * request a reset link, and the lost-password form answers it like any other account;
- * unlocking restores it; adding a member creates the account with its role and group and a
- * working activation link (JSON for members.js, a 60-second one-time transient without JS);
+ * or application password), loses its sessions and pending reset keys, cannot request a
+ * reset link, cannot get a new password from QTV, and the lost-password form answers it like
+ * any other account; unlocking restores it; adding a member creates the account with its role,
+ * group and the password QTV chose (it signs in with it; short passwords are refused; the
+ * password is in no transient, option or JSON answer); "Đặt lại MK" sets a working password
+ * QTV chose and ends every session, also on QTV's own account; the activation-link code is gone;
  * accounts outside the newsroom roles show "Khác (…)" and keep their role;
- * QTV's role, reset-link and lock handlers work as members.js and the plain forms post them;
+ * QTV's role, password and lock handlers work as members.js and the plain forms post them;
  * QTV cannot change or lock their own account and the last active QTV stays QTV and
  * unlocked; the action handlers refuse non-QTV users and bad nonces. All fixtures are removed on exit.
  */
@@ -208,11 +210,9 @@ try {
 	$assert( wp_authenticate( $login, $passwords[ $target ] ) instanceof WP_User, 'an active account signs in' );
 	$manager = WP_Session_Tokens::get_instance( $target );
 	$manager->create( time() + HOUR_IN_SECONDS );
-	// A link handed out before the lock, and an application password.
-	$query = array();
-	wp_parse_str( (string) wp_parse_url( (string) pgds_member_password_link( $target ), PHP_URL_QUERY ), $query );
-	$pre_lock_key = (string) ( $query['key'] ?? '' );
-	$assert( check_password_reset_key( $pre_lock_key, $login ) instanceof WP_User, 'a link issued before the lock is valid while the account is active' );
+	// A key from core's lost-password form issued before the lock, and an application password.
+	$pre_lock_key = (string) get_password_reset_key( get_userdata( $target ) );
+	$assert( check_password_reset_key( $pre_lock_key, $login ) instanceof WP_User, 'a reset key issued before the lock is valid while the account is active' );
 	$app_password = WP_Application_Passwords::create_new_application_password( $target, array( 'name' => 'pgds-members-test' ) );
 	$app_auth     = static function () use ( $login, $app_password ) {
 		add_filter( 'wp_is_application_passwords_available', '__return_true', 999 );
@@ -264,6 +264,19 @@ try {
 	pgds_render_member_row( get_userdata( $target ) );
 	$row = (string) ob_get_clean();
 	$assert( ! str_contains( $row, 'Đặt lại MK' ) && str_contains( $row, 'Mở khóa</button>' ), 'a locked row has "Mở khóa" and no "Đặt lại MK"' );
+	$refused = pgds_member_set_password( $target, 'MoiMoi12345678' );
+	$assert( is_wp_error( $refused ) && 'pgds_member_locked' === $refused->get_error_code(), 'a locked account cannot be given a new password' );
+	$result = $run_handler_full(
+		'pgds_handle_member_reset',
+		array(
+			'action'   => 'pgds_member_reset',
+			'user_id'  => $target,
+			'password' => 'MoiMoi12345678',
+			'_wpnonce' => wp_create_nonce( 'pgds_member_reset_' . $target ),
+		),
+		true
+	);
+	$assert( false === ( $result['json']['ok'] ?? null ) && ! wp_check_password( 'MoiMoi12345678', get_userdata( $target )->user_pass, $target ), 'the password handler refuses a locked account and keeps its password' );
 	$assert( is_wp_error( pgds_member_set_locked( $admin, true ) ) && ! pgds_member_is_locked( $admin ), 'QTV cannot lock their own account' );
 	$response = $request( $admin, 'admin.php?page=pgds-members' );
 	$html     = is_wp_error( $response ) ? '' : (string) wp_remote_retrieve_body( $response );
@@ -275,13 +288,15 @@ try {
 	$assert( is_wp_error( check_password_reset_key( $pre_lock_key, $login ) ), 'a link issued before the lock stays dead after the unlock' );
 
 	/* ---------- Add a member ---------- */
-	$email   = 'pgds-members-' . strtolower( wp_generate_password( 8, false ) ) . '@example.invalid';
-	$created = pgds_member_create(
+	$email    = 'pgds-members-' . strtolower( wp_generate_password( 8, false ) ) . '@example.invalid';
+	$new_pass = 'Ph' . wp_generate_password( 14, false );
+	$created  = pgds_member_create(
 		array(
-			'name'  => 'Trịnh Mai Phương',
-			'email' => $email,
-			'role'  => 'btv',
-			'group' => 'Báo mạng điện tử K44',
+			'name'     => 'Trịnh Mai Phương',
+			'email'    => $email,
+			'role'     => 'btv',
+			'group'    => 'Báo mạng điện tử K44',
+			'password' => $new_pass,
 		)
 	);
 	$assert( is_array( $created ) && $created['user_id'] > 0, 'QTV adds a member' );
@@ -291,18 +306,42 @@ try {
 		$assert( 'Trịnh Mai Phương' === $user->display_name && $email === $user->user_email && 'btv' === pgds_user_workflow_role( $user->ID ), 'the new member has the name, email and role given' );
 		$assert( strtok( $email, '@' ) === $user->user_login, 'the login defaults to the email name' );
 		$assert( 'Báo mạng điện tử K44' === get_user_meta( $user->ID, '_pgds_group', true ), 'the group is stored' );
-		$query = array();
-		wp_parse_str( (string) wp_parse_url( $created['link'], PHP_URL_QUERY ), $query );
-		$key   = isset( $query['key'] ) ? (string) $query['key'] : '';
-		$assert( 'rp' === ( $query['action'] ?? '' ) && $user->user_login === ( $query['login'] ?? '' ), 'the activation link opens the set-password screen for that login' );
-		$assert( check_password_reset_key( $key, $user->user_login ) instanceof WP_User, 'the activation link key is valid' );
-		$assert( 3 * DAY_IN_SECONDS === (int) apply_filters( 'password_reset_expiration', DAY_IN_SECONDS ), 'activation links last 72 hours' );
+		$signed = wp_authenticate( $user->user_login, $new_pass );
+		$assert( $signed instanceof WP_User && $user->ID === $signed->ID, 'the new member signs in with the password QTV chose' );
+		$assert( ! array_key_exists( 'link', $created ) && '' === $user->user_activation_key, 'creating a member makes no activation link or key' );
 	}
+	$short = pgds_member_create(
+		array(
+			'name'     => 'Mật khẩu ngắn',
+			'email'    => 'pgds-members-short-' . strtolower( wp_generate_password( 6, false ) ) . '@example.invalid',
+			'role'     => 'pv',
+			'password' => 'Ab12345',
+		)
+	);
+	$assert( is_wp_error( $short ) && 'pgds_member_password' === $short->get_error_code(), 'a password shorter than 8 characters is refused' );
+	$spaced = pgds_member_create(
+		array(
+			'name'     => 'Mật khẩu có khoảng trắng',
+			'email'    => 'pgds-members-space-' . strtolower( wp_generate_password( 6, false ) ) . '@example.invalid',
+			'role'     => 'pv',
+			'password' => ' Ab123456789',
+		)
+	);
+	$assert( is_wp_error( $spaced ) && 'pgds_member_password' === $spaced->get_error_code(), 'a password starting with a space is refused' );
+	$missing_pass = pgds_member_create(
+		array(
+			'name'  => 'Không mật khẩu',
+			'email' => 'pgds-members-nopass-' . strtolower( wp_generate_password( 6, false ) ) . '@example.invalid',
+			'role'  => 'pv',
+		)
+	);
+	$assert( is_wp_error( $missing_pass ) && 'pgds_member_password' === $missing_pass->get_error_code(), 'a member cannot be created without a password' );
 	$again = pgds_member_create(
 		array(
-			'name'  => 'Người trùng email',
-			'email' => $email,
-			'role'  => 'pv',
+			'name'     => 'Người trùng email',
+			'email'    => $email,
+			'role'     => 'pv',
+			'password' => $new_pass,
 		)
 	);
 	$assert( is_wp_error( $again ) && 'pgds_member_email' === $again->get_error_code(), 'a second account with the same email is refused' );
@@ -315,9 +354,10 @@ try {
 	$assert( is_wp_error( $missing ) && 'pgds_member_required' === $missing->get_error_code(), 'name and a valid email are required' );
 	$second = pgds_member_create(
 		array(
-			'name'  => 'Trịnh Mai Phương B',
-			'email' => strtok( $email, '@' ) . '@second.example.invalid',
-			'role'  => 'pv',
+			'name'     => 'Trịnh Mai Phương B',
+			'email'    => strtok( $email, '@' ) . '@second.example.invalid',
+			'role'     => 'pv',
+			'password' => $new_pass,
 		)
 	);
 	if ( is_array( $second ) ) {
@@ -326,54 +366,74 @@ try {
 	$assert( is_array( $second ) && strtok( $email, '@' ) . '2' === $second['login'], 'a taken login gets a number suffix' );
 
 	/* ---------- Add a member through the handler ---------- */
+	global $wpdb;
+	// The plain-text password must not sit in any option (transients included) or user meta.
+	$stored_anywhere = static function ( $secret ) use ( $wpdb ) {
+		$like = '%' . $wpdb->esc_like( $secret ) . '%';
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->options} WHERE option_value LIKE %s", $like ) ) // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			+ (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->usermeta} WHERE meta_value LIKE %s", $like ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	};
 	wp_set_current_user( $admin );
 	$flash_key = 'pgds_member_flash_' . $admin;
 	delete_transient( $flash_key );
 	$add_email = 'pgds-members-' . strtolower( wp_generate_password( 8, false ) ) . '@example.invalid';
-	$add_post  = static fn( $mail ) => array(
+	$add_pass  = 'Hd' . wp_generate_password( 14, false );
+	$add_post  = static fn( $mail, $pass = null ) => array(
 		'action'   => 'pgds_member_add',
 		'name'     => 'Lê Văn Thử',
 		'email'    => $mail,
 		'role'     => 'pv',
+		'password' => $pass ?? $add_pass,
 		'_wpnonce' => wp_create_nonce( 'pgds_member_add' ),
 	);
 	$result    = $run_handler_full( 'pgds_handle_member_add', $add_post( $add_email ), true );
 	if ( email_exists( $add_email ) ) {
 		$users[] = (int) email_exists( $add_email );
 	}
-	$assert( true === ( $result['json']['ok'] ?? null ) && str_contains( (string) ( $result['json']['link'] ?? '' ), 'action=rp' ) && 'Lê Văn Thử' === ( $result['json']['name'] ?? '' ), 'the add handler (JSON, members.js) returns the activation link in the response' );
-	$assert( false === get_transient( $flash_key ), 'the add handler (JSON) stores no link in a transient' );
+	$assert( true === ( $result['json']['ok'] ?? null ) && '' !== (string) ( $result['json']['login'] ?? '' ) && 'Lê Văn Thử' === ( $result['json']['name'] ?? '' ) && wp_login_url() === ( $result['json']['login_url'] ?? '' ), 'the add handler (JSON, members.js) returns the name, login and sign-in address' );
+	$assert( ! str_contains( (string) wp_json_encode( $result['json'] ), $add_pass ) && ! array_key_exists( 'link', $result['json'] ), 'the add handler (JSON) does not echo the password or any link' );
+	$assert( wp_authenticate( (string) ( $result['json']['login'] ?? '' ), $add_pass ) instanceof WP_User, 'the member added through the handler signs in with the posted password' );
+	$assert( false === get_transient( $flash_key ) && 0 === $stored_anywhere( $add_pass ), 'no transient, option or user meta holds the password (JSON)' );
 	$result = $run_handler_full( 'pgds_handle_member_add', $add_post( $add_email ), true );
 	$assert( false === ( $result['json']['ok'] ?? null ) && 'email' === ( $result['json']['field'] ?? '' ), 'the add handler (JSON) refuses a taken email and names the field' );
+	$short_email = 'pgds-members-' . strtolower( wp_generate_password( 8, false ) ) . '@example.invalid';
+	$result      = $run_handler_full( 'pgds_handle_member_add', $add_post( $short_email, 'Ab1' ), true );
+	$assert( false === ( $result['json']['ok'] ?? null ) && 'password' === ( $result['json']['field'] ?? '' ) && ! email_exists( $short_email ), 'the add handler (JSON) refuses a short password, names the field and creates nothing' );
+	$result = $run_handler_full( 'pgds_handle_member_add', $add_post( $short_email, 'Ab1' ) );
+	$flash  = pgds_member_take_flash();
+	$assert( 'password' === ( $flash['field'] ?? '' ) && ! isset( $flash['form']['password'] ) && ! email_exists( $short_email ), 'the add handler (plain form) refuses a short password and does not keep it in the form values' );
 	$plain_email = 'pgds-members-' . strtolower( wp_generate_password( 8, false ) ) . '@example.invalid';
-	$result      = $run_handler_full( 'pgds_handle_member_add', $add_post( $plain_email ) );
+	$plain_pass  = 'Pf' . wp_generate_password( 14, false );
+	$result      = $run_handler_full( 'pgds_handle_member_add', $add_post( $plain_email, $plain_pass ) );
 	if ( email_exists( $plain_email ) ) {
 		$users[] = (int) email_exists( $plain_email );
 	}
 	if ( ! wp_using_ext_object_cache() ) {
 		$ttl = (int) get_option( '_transient_timeout_' . $flash_key ) - time();
-		$assert( $ttl > 0 && $ttl <= MINUTE_IN_SECONDS, sprintf( 'the no-JS fallback keeps the link at most 60 seconds (%ds)', $ttl ) );
+		$assert( $ttl > 0 && $ttl <= MINUTE_IN_SECONDS, sprintf( 'the no-JS result lives at most 60 seconds (%ds)', $ttl ) );
 	}
+	$assert( 0 === $stored_anywhere( $plain_pass ) && ! str_contains( (string) maybe_serialize( get_transient( $flash_key ) ), $plain_pass ), 'no transient, option or user meta holds the password (plain form)' );
 	$flash = pgds_member_take_flash();
-	$assert( str_contains( $result['location'], 'page=pgds-members' ) && str_contains( (string) ( $flash['created']['link'] ?? '' ), 'action=rp' ), 'the add handler (plain form) hands the link to the next page load' );
-	$assert( array() === pgds_member_take_flash(), 'the no-JS link is deleted once displayed' );
-
-	/* ---------- A failed activation key is explained, not an empty box ---------- */
-	$fail_email = 'pgds-members-' . strtolower( wp_generate_password( 8, false ) ) . '@example.invalid';
-	add_filter( 'allow_password_reset', '__return_false', 999 );
-	try {
-		$result = $run_handler_full( 'pgds_handle_member_add', $add_post( $fail_email ), true );
-	} finally {
-		remove_filter( 'allow_password_reset', '__return_false', 999 );
-	}
-	if ( email_exists( $fail_email ) ) {
-		$users[] = (int) email_exists( $fail_email );
-	}
-	$assert( true === ( $result['json']['ok'] ?? null ) && '' === ( $result['json']['link'] ?? null ) && pgds_member_link_failed_text() === ( $result['json']['message'] ?? '' ), 'when the key cannot be created, the add handler says to use "Đặt lại MK"' );
+	$assert( str_contains( $result['location'], 'page=pgds-members' ) && get_userdata( (int) email_exists( $plain_email ) )->user_login === ( $flash['created']['login'] ?? '' ), 'the add handler (plain form) hands only the login to the next page load' );
+	$assert( array() === pgds_member_take_flash(), 'the no-JS result is deleted once displayed' );
 	ob_start();
-	pgds_render_member_created( array( 'name' => 'Lê Văn Thử', 'link' => '' ) );
+	pgds_render_member_created( $flash['created'] ?? array() );
 	$box = (string) ob_get_clean();
-	$assert( str_contains( $box, 'Không tạo được link kích hoạt. Dùng nút Đặt lại MK để tạo lại.' ) && ! str_contains( $box, 'pgds-linkbox' ), 'the drawer shows the hint instead of an empty link box' );
+	$assert( str_contains( $box, 'Mật khẩu bạn vừa nhập' ) && str_contains( $box, esc_attr( wp_login_url() ) ) && str_contains( $box, 'Mật khẩu chỉ hiện một lần.' ), 'the no-JS success box shows the login and sign-in address and says the password is the one just typed' );
+	ob_start();
+	pgds_render_member_created( array(), true );
+	$box = (string) ob_get_clean();
+	$assert( str_contains( $box, 'data-pgds-created-password' ) && str_contains( $box, 'data-pgds-created-login' ) && str_contains( $box, 'Gửi tên đăng nhập và mật khẩu này cho thành viên. Mật khẩu chỉ hiện một lần.' ), 'the members.js success template has login, password and the hand-over text' );
+
+	/* ---------- The activation-link code is gone ---------- */
+	$assert( ! function_exists( 'pgds_member_password_link' ) && ! function_exists( 'pgds_member_link_failed_text' ) && ! function_exists( 'pgds_member_link_lifetime' ), 'the activation-link functions are gone' );
+	$assert( DAY_IN_SECONDS === (int) apply_filters( 'password_reset_expiration', DAY_IN_SECONDS ), 'reset keys keep the WordPress lifetime (no 72-hour filter)' );
+	$response = $request( $admin, 'admin.php?page=pgds-members&add=1' );
+	$html     = is_wp_error( $response ) ? '' : (string) wp_remote_retrieve_body( $response );
+	foreach ( array( 'Zalo', 'Messenger', 'link kích hoạt', 'Link kích hoạt', '72 giờ' ) as $word ) {
+		$assert( '' !== $html && ! str_contains( $html, $word ), 'Thành viên no longer mentions "' . $word . '"' );
+	}
+	$assert( (bool) preg_match( '/<input[^>]*id="m-password"[^>]*>/', $html, $field ) && str_contains( $field[0], 'type="text"' ) && str_contains( $field[0], 'autocomplete="new-password"' ) && str_contains( $html, 'Tạo ngẫu nhiên' ), 'the drawer has the readable password field with "Tạo ngẫu nhiên"' );
 
 	/* ---------- Accounts outside the newsroom roles keep their role ---------- */
 	foreach ( array( 'author', 'subscriber', 'contributor' ) as $other_role ) {
@@ -437,30 +497,41 @@ try {
 	);
 	$assert( false === ( $result['json']['ok'] ?? null ) && 'qtv' === pgds_user_workflow_role( $admin ), 'the role handler refuses to change QTV\'s own role' );
 
-	$result = $run_handler_full(
-		'pgds_handle_member_reset',
-		array(
-			'action'   => 'pgds_member_reset',
-			'user_id'  => $target,
-			'_wpnonce' => wp_create_nonce( 'pgds_member_reset_' . $target ),
-		),
-		true
+	$old_pass = $passwords[ $target ];
+	$new_pass = 'Rs' . wp_generate_password( 14, false );
+	WP_Session_Tokens::get_instance( $target )->create( time() + HOUR_IN_SECONDS );
+	$reset_post = static fn( $user_id, $pass ) => array(
+		'action'   => 'pgds_member_reset',
+		'user_id'  => $user_id,
+		'password' => $pass,
+		'_wpnonce' => wp_create_nonce( 'pgds_member_reset_' . $user_id ),
 	);
-	$query  = array();
-	wp_parse_str( (string) wp_parse_url( (string) ( $result['json']['link'] ?? '' ), PHP_URL_QUERY ), $query );
-	$assert( true === ( $result['json']['ok'] ?? null ) && 'rp' === ( $query['action'] ?? '' ) && $login === ( $query['login'] ?? '' ), 'the reset handler (JSON) returns a set-password link for the member' );
-	$assert( check_password_reset_key( (string) ( $query['key'] ?? '' ), $login ) instanceof WP_User, 'the reset link key is valid' );
-	$assert( get_userdata( $target )->display_name === ( $result['json']['name'] ?? '' ) && str_contains( (string) ( $result['json']['message'] ?? '' ), '72 giờ' ), 'the reset handler names the member and the 72-hour lifetime' );
-	$result = $run_handler_full(
-		'pgds_handle_member_reset',
-		array(
-			'action'   => 'pgds_member_reset',
-			'user_id'  => $target,
-			'_wpnonce' => wp_create_nonce( 'pgds_member_reset_' . $target ),
-		)
-	);
-	$flash  = pgds_member_take_flash();
-	$assert( str_contains( $result['location'], 'page=pgds-members' ) && str_contains( (string) ( $flash['reset']['link'] ?? '' ), 'action=rp' ), 'the reset handler (plain form) hands the link to the reset dialog' );
+	$result     = $run_handler_full( 'pgds_handle_member_reset', $reset_post( $target, 'Ab1' ), true );
+	$assert( false === ( $result['json']['ok'] ?? null ) && 'password' === ( $result['json']['field'] ?? '' ) && wp_authenticate( $login, $old_pass ) instanceof WP_User, 'the password handler refuses a short password and keeps the old one' );
+	$result = $run_handler_full( 'pgds_handle_member_reset', $reset_post( $target, $new_pass ), true );
+	$assert( true === ( $result['json']['ok'] ?? null ) && get_userdata( $target )->display_name === ( $result['json']['name'] ?? '' ) && false === ( $result['json']['self'] ?? null ), 'the password handler (JSON) sets the new password and names the member' );
+	$assert( ! str_contains( (string) wp_json_encode( $result['json'] ), $new_pass ) && 0 === $stored_anywhere( $new_pass ), 'the password handler does not echo or store the new password' );
+	$assert( is_wp_error( wp_authenticate( $login, $old_pass ) ), 'after "Đặt lại MK" the old password fails' );
+	$assert( wp_authenticate( $login, $new_pass ) instanceof WP_User, 'after "Đặt lại MK" the new password works' );
+	$assert( array() === WP_Session_Tokens::get_instance( $target )->get_all(), '"Đặt lại MK" ends every session of the member' );
+	$passwords[ $target ] = $new_pass;
+	$plain_new = 'Pn' . wp_generate_password( 14, false );
+	$result    = $run_handler_full( 'pgds_handle_member_reset', $reset_post( $target, $plain_new ) );
+	$flash     = pgds_member_take_flash();
+	$assert( str_contains( $result['location'], 'page=pgds-members' ) && empty( $flash['error'] ) && wp_authenticate( $login, $plain_new ) instanceof WP_User && ! str_contains( (string) maybe_serialize( $flash ), $plain_new ), 'the password handler (plain form) sets the password and flashes no password' );
+	$passwords[ $target ] = $plain_new;
+	// QTV may change their own password here; it signs them out everywhere.
+	WP_Session_Tokens::get_instance( $admin )->create( time() + HOUR_IN_SECONDS );
+	$admin_new = 'Ad' . wp_generate_password( 14, false );
+	$result    = $run_handler_full( 'pgds_handle_member_reset', $reset_post( $admin, $admin_new ), true );
+	$assert( true === ( $result['json']['ok'] ?? null ) && true === ( $result['json']['self'] ?? null ) && str_contains( (string) ( $result['json']['message'] ?? '' ), 'đăng nhập lại' ), 'QTV sets their own password and is told to sign in again' );
+	$assert( wp_authenticate( get_userdata( $admin )->user_login, $admin_new ) instanceof WP_User && array() === WP_Session_Tokens::get_instance( $admin )->get_all(), 'QTV\'s own new password works and their sessions end' );
+	$passwords[ $admin ] = $admin_new;
+	wp_set_current_user( $admin );
+	ob_start();
+	pgds_render_member_password_dialog( get_userdata( $target ) );
+	$dialog = (string) ob_get_clean();
+	$assert( str_contains( $dialog, 'Đặt mật khẩu mới cho ' . esc_html( get_userdata( $target )->display_name ) ) && str_contains( $dialog, 'Tạo ngẫu nhiên' ) && str_contains( $dialog, 'Sao chép' ) && str_contains( $dialog, 'autocomplete="new-password"' ), 'the "Đặt lại MK" dialog has the title, the password field, "Tạo ngẫu nhiên" and "Sao chép"' );
 
 	$post_id = wp_insert_post(
 		array(
@@ -561,16 +632,17 @@ try {
 			)
 		);
 		$assert( 403 === $status && ! pgds_member_is_locked( $target ), strtoupper( pgds_user_workflow_role( $user_id ) ) . ' cannot lock an account through admin-post.php (403)' );
-		$before = get_userdata( $target )->user_activation_key;
+		$before = get_userdata( $target )->user_pass;
 		$status = $run_handler(
 			'pgds_handle_member_reset',
 			array(
 				'user_id'  => $target,
+				'password' => 'Ngoai' . wp_generate_password( 12, false ),
 				'_wpnonce' => wp_create_nonce( 'pgds_member_reset_' . $target ),
 			)
 		);
-		$assert( 403 === $status && get_userdata( $target )->user_activation_key === $before, strtoupper( pgds_user_workflow_role( $user_id ) ) . ' cannot create a reset link through admin-post.php (403)' );
-		$status = $run_handler( 'pgds_handle_member_add', array( 'name' => 'X', 'email' => 'x@example.invalid', '_wpnonce' => wp_create_nonce( 'pgds_member_add' ) ) );
+		$assert( 403 === $status && get_userdata( $target )->user_pass === $before, strtoupper( pgds_user_workflow_role( $user_id ) ) . ' cannot set a password through admin-post.php (403)' );
+		$status = $run_handler( 'pgds_handle_member_add', array( 'name' => 'X', 'email' => 'x@example.invalid', 'password' => 'Ngoai12345678', '_wpnonce' => wp_create_nonce( 'pgds_member_add' ) ) );
 		$assert( 403 === $status && ! email_exists( 'x@example.invalid' ), strtoupper( pgds_user_workflow_role( $user_id ) ) . ' cannot add a member through admin-post.php (403)' );
 	}
 	wp_set_current_user( $admin );

@@ -164,7 +164,7 @@ after the production merge.
 - A staging copy (or the local stack) with the theme from `dev`, The SEO Framework active and
   a few articles in every status.
 - Two new accounts made through **Thành viên → Thêm thành viên**: one Phóng viên, one Biên tập
-  viên. Send each activation link through Zalo/Messenger, as in real use.
+  viên, each with a password you set. Hand each person their login and password yourself, as in real use.
 - Print section 1 of `docs/huongdansudungadmin.md` for the PV and section 2 for the BTV. A QTV
   (you) stays available but does not help unless asked.
 - One observer with this page and a timer.
@@ -173,7 +173,7 @@ after the production merge.
 
 | Min | Who | Task given (say only this) | What to observe | Pass when |
 | --- | --- | --- | --- | --- |
-| 0–3 | PV, BTV | "Mở link kích hoạt, đặt mật khẩu, đăng nhập." | Do they find the password field and land on Tòa soạn? | Both on Tòa soạn in ≤ 3 min without help |
+| 0–3 | PV, BTV | "Đăng nhập bằng tên đăng nhập và mật khẩu QTV vừa đưa." | Do they find the login screen and land on Tòa soạn? | Both on Tòa soạn in ≤ 3 min without help |
 | 3–12 | PV | "Viết một tin ngắn cho chuyên mục Tin Phật sự, có ảnh, gửi cho [tên BTV] duyệt." | Finds **Viết bài** and the type; finds Sa-pô and Chuyên mục below the content; adds an image with a caption; finds **Gửi cho**; reads the error if something is missing | Article in Chờ duyệt, addressed to the BTV, in ≤ 9 min, ≤ 1 question |
 | 12–17 | BTV | "Có bài gửi cho bạn. Trả bài, yêu cầu ghi nguồn ảnh." | Finds the article (Gửi cho bạn / Gửi cho tôi); finds **Trả bài…** in the meta box; writes a reason | Article in Bị trả lại with a reason in ≤ 5 min |
 | 17–23 | PV | "Bài của bạn có vấn đề. Sửa và gửi lại." | Notices the bell / Cần sửa lại; reads the reason (list callout or Notes); resubmits | Back in Chờ duyệt in ≤ 6 min, reason understood (ask them to say it back) |
