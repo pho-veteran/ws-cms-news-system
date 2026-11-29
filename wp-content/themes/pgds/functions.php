@@ -40,6 +40,7 @@ $pgds_modules = array(
 	'inc/admin-shell.php',   // newsroom shell: role menus, route guard, topbar, drawer
 	'inc/admin-articles.php', // "Bài viết": article list, filters, rows with one open link
 	'inc/admin-newsroom.php', // "Tòa soạn": queues, notifications, publishing schedule
+	'inc/editor-review.php', // editor: blocks per type, trimmed panels, review controls in the meta box
 	'inc/customizer.php',    // editorial/legal footer info (§13 go-live gate)
 	'inc/cli-import.php',    // WP-CLI import (only loaded when WP_CLI)
 );

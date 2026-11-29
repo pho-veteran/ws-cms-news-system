@@ -1,0 +1,63 @@
+/* ==========================================================================
+   Tòa soạn PGDS: PGDS sections of the meta box ("Thời gian xuất bản", "Gửi cho") and the
+   reason dialog (S11). Tokens come from shell.css (DESIGN.md). Plain CSS, no build step.
+   Radios, checkboxes, selects and focus rings inside #pgds_article_meta and .pgds-modal are
+   styled by shell.css and not overridden here. The rest of the editor is WordPress's own (A1).
+   ========================================================================== */
+#pgds_article_meta .pgds-review {
+	max-width: 680px;
+	margin: 0 0 16px;
+	padding: 0 0 var(--pgds-sp-5);
+	border-bottom: 1px solid var(--pgds-n-200);
+	color: var(--pgds-n-900);
+	font-family: var(--pgds-font);
+	font-size: var(--pgds-fs-md);
+	line-height: 1.43;
+}
+#pgds_article_meta .pgds-review__title { margin: 0 0 var(--pgds-sp-3); padding: 0; font-size: var(--pgds-fs-md); line-height: 1.43; font-weight: 700; color: var(--pgds-n-900); }
+.pgds-review__field { margin: 0 0 var(--pgds-sp-3); }
+.pgds-review__field:last-child { margin-bottom: 0; }
+/* Mockup .label: a flex row, so a trailing "*" or counter sits at the end. */
+.pgds-review__label { display: flex; justify-content: space-between; gap: var(--pgds-sp-2); margin: 0 0 6px; font-size: var(--pgds-fs-sm); line-height: 1.43; font-weight: 600; color: var(--pgds-n-900); }
+.pgds-review__req { color: var(--pgds-destructive); }
+#pgds_article_meta .pgds-review__input,
+#pgds_article_meta .pgds-review__select,
+.pgds-modal .pgds-review__textarea {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: none;
+	margin: 0;
+	border: 1px solid var(--pgds-n-300);
+	border-radius: var(--pgds-r-md);
+	background-color: var(--pgds-n-0);
+	color: var(--pgds-n-900);
+	font-family: var(--pgds-font);
+	font-size: var(--pgds-fs-md);
+	box-shadow: none;
+}
+#pgds_article_meta .pgds-review__input { -webkit-appearance: auto; appearance: auto; height: 36px; min-height: 0; padding: 0 10px; line-height: 1.43; }
+#pgds_article_meta .pgds-review__select { height: 36px; }
+/* "Đã duyệt" is a readout; the proposed time read-only for QTV keeps the field look (mockup #f-when). */
+#pgds_article_meta #pgds-review-approved { background: var(--pgds-n-50); color: var(--pgds-n-700); }
+#pgds_article_meta #pgds-review-proposed[readonly] { background: var(--pgds-n-0); color: var(--pgds-n-900); }
+.pgds-modal .pgds-review__textarea { min-height: 88px; padding: 8px 10px; line-height: 1.5; resize: vertical; }
+.pgds-modal .pgds-review__textarea::placeholder { color: var(--pgds-n-500); opacity: 1; }
+.pgds-review__when { display: grid; gap: 6px; margin: 0 0 var(--pgds-sp-2); }
+.pgds-review__when label { display: flex; gap: 8px; align-items: center; margin: 0; font-size: var(--pgds-fs-md); line-height: 1.43; }
+/* Shape, accent and opacity of the radios come from shell.css; only the text colour and size WordPress sets (#1e1e1e, 16px under 782px) are aligned. */
+#pgds_article_meta .pgds-review__when input[type="radio"] { color: var(--pgds-n-900); font-size: var(--pgds-fs-md); }
+.pgds-review__when[data-pgds-readonly] label { cursor: default; }
+.pgds-review__when[data-pgds-readonly] input { cursor: default; }
+#pgds_article_meta .pgds-review__help { margin: 5px 0 0; font-size: var(--pgds-fs-sm); line-height: 1.43; color: var(--pgds-n-500); text-wrap: pretty; }
+.pgds-review__actions { display: flex; flex-wrap: wrap; gap: var(--pgds-sp-2); margin-top: var(--pgds-sp-4); }
+#pgds_article_meta .pgds-btn { box-sizing: border-box; }
+
+/* Reason dialog (mockup .modal with .quick chips). The UA caps modal dialogs at 100% − 6px − 2em; the mockup's
+   width is min(560px, 100% − 32px). */
+dialog.pgds-modal.pgds-review-dialog { max-width: calc(100% - 32px); }
+.pgds-review-dialog form { margin: 0; }
+.pgds-modal.pgds-review-dialog p { margin: 14px 0; font-size: var(--pgds-fs-md); line-height: 1.43; }
+.pgds-review-quick { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--pgds-sp-3) 0; }
+.pgds-review-quick button { margin: 0; border: 1px solid var(--pgds-n-300); background: var(--pgds-n-0); color: var(--pgds-n-900); border-radius: var(--pgds-r-md); padding: 4px 10px; font: inherit; font-size: var(--pgds-fs-sm); line-height: 1.43; cursor: pointer; }
+.pgds-review-quick button:hover { border-color: var(--pgds-n-900); }
+.pgds-review-quick button:focus-visible { outline: none; box-shadow: var(--pgds-focus-ring); }
