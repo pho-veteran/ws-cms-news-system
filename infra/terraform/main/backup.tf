@@ -40,7 +40,8 @@ resource "aws_iam_role_policy_attachment" "dlm" {
 resource "aws_dlm_lifecycle_policy" "daily" {
   count = local.ec2_instances
 
-  description        = "pgds origin: daily snapshots, kept ${var.backup_retain_days} days"
+  # DLM accepts only letters, digits, spaces, hyphens and underscores here.
+  description        = "pgds origin daily snapshots kept ${var.backup_retain_days} days"
   execution_role_arn = aws_iam_role.dlm[0].arn
   state              = "ENABLED"
 

@@ -69,8 +69,12 @@ is not purged from the edge by this path. Only a deploy purges Cloudflare.
 
 ## 4. Application data durability
 
-**Daily EBS snapshots, kept for 7 days** (`infra/terraform/main/backup.tf`, applied by hand:
-`terraform -chdir=infra/terraform/main apply`). Amazon Data Lifecycle Manager snapshots every
+**Daily EBS snapshots, kept for 7 days** (`infra/terraform/main/backup.tf`, applied 2026-11-29
+as policy `policy-09713346a7171377e`). The DLM resources were applied with `-target`, and the
+instance's `Backup = pgds-daily` tag was set with `aws ec2 create-tags`, because a full plan
+currently fails on a pre-existing check (the rendered `user_data` exceeds 16 KB); the tag in
+`ec2.tf` matches, so the next full apply has nothing to change. Amazon Data Lifecycle Manager
+snapshots every
 volume of the instance tagged `Backup = pgds-daily` once a day at 19:00 UTC (02:00 in Vietnam)
 and deletes the oldest beyond 7. Nothing runs on the instance, so backups cost the t4g origin
 no CPU or memory. DLM is free; only snapshot storage is billed, and snapshots are
