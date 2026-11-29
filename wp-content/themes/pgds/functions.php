@@ -21,6 +21,7 @@ define( 'PGDS_LOGO_URI', PGDS_URI . '/assets/images/pgds-logo.png' );
  * Load modules in dependency order.
  */
 $pgds_modules = array(
+	'inc/admin-locale.php',  // Vietnamese-only CMS: admin, editor REST and login locale (first: reloads core strings)
 	'inc/setup.php',         // theme support, nav menu, image size
 	'inc/icons.php',         // inline SVG icon set (loaded early: templates and nav use it)
 	'inc/nav-walker.php',    // nav walker + fallback (7 items, dropdown a11y)

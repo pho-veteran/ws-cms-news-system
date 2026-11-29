@@ -747,7 +747,6 @@ function pgds_render_topbar() {
 			</form>
 		<?php endif; ?>
 		<div class="pgds-grow"></div>
-		<?php pgds_render_locale_switch(); ?>
 		<?php if ( current_user_can( 'edit_posts' ) ) : ?>
 			<button type="button" class="pgds-btn pgds-btn-primary pgds-new-btn" aria-haspopup="dialog" aria-controls="pgds-new-dialog"><?php echo pgds_shell_icon( 'plus', 16 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?> Viết bài</button>
 		<?php endif; ?>
@@ -803,67 +802,6 @@ function pgds_render_menu_account() {
 	echo '</div><ul class="pgds-menu-end" hidden>';
 }
 add_action( 'adminmenu', 'pgds_render_menu_account', PHP_INT_MAX );
-
-/**
- * Interface language switch in the topbar (A11): a compact VI / EN segmented control that posts to
- * admin-post.php and comes back to the same screen.
- */
-function pgds_render_locale_switch() {
-	$english = 'en_US' === get_user_meta( get_current_user_id(), 'locale', true );
-	$back    = isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
-	?>
-	<form class="pgds-locale" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" role="group" aria-label="Ngôn ngữ giao diện WordPress">
-		<input type="hidden" name="action" value="pgds_set_locale">
-		<input type="hidden" name="redirect_to" value="<?php echo esc_attr( $back ); ?>">
-		<?php wp_nonce_field( 'pgds_set_locale', '_wpnonce', false ); ?>
-		<button type="submit" class="pgds-locale__opt" name="pgds_locale" value="" lang="vi" aria-label="Tiếng Việt" title="Tiếng Việt" aria-pressed="<?php echo $english ? 'false' : 'true'; ?>">VI</button>
-		<button type="submit" class="pgds-locale__opt" name="pgds_locale" value="en_US" lang="en" aria-label="English" title="English" aria-pressed="<?php echo $english ? 'true' : 'false'; ?>">EN</button>
-	</form>
-	<?php
-}
-
-/**
- * Apply an interface-language request: '' follows the site language (Vietnamese), 'en_US' is English.
- *
- * Only WordPress core and plugin strings change; PGDS's own strings are Vietnamese in both modes.
- *
- * @param array $request Unslashed request fields (_wpnonce, pgds_locale, redirect_to).
- * @param int   $user_id Current user.
- * @return string|WP_Error Where to send the user back to.
- */
-function pgds_shell_apply_locale_request( array $request, $user_id ) {
-	$nonce = isset( $request['_wpnonce'] ) && is_string( $request['_wpnonce'] ) ? $request['_wpnonce'] : '';
-	if ( ! $user_id || ! wp_verify_nonce( $nonce, 'pgds_set_locale' ) ) {
-		return new WP_Error( 'pgds_locale_nonce', 'Liên kết đã hết hạn. Hãy tải lại trang và thử lại.', array( 'status' => 403 ) );
-	}
-	if ( ! user_can( $user_id, 'read' ) ) {
-		return new WP_Error( 'pgds_locale_cap', 'Không có quyền đổi ngôn ngữ.', array( 'status' => 403 ) );
-	}
-	$locale = isset( $request['pgds_locale'] ) && is_string( $request['pgds_locale'] ) ? $request['pgds_locale'] : '';
-	if ( ! in_array( $locale, array( '', 'en_US' ), true ) ) {
-		return new WP_Error( 'pgds_locale_value', 'Ngôn ngữ không hợp lệ.', array( 'status' => 400 ) );
-	}
-	update_user_meta( $user_id, 'locale', $locale );
-
-	$fallback = admin_url( 'admin.php?page=pgds-newsroom' );
-	$back     = isset( $request['redirect_to'] ) && is_string( $request['redirect_to'] ) ? trim( $request['redirect_to'] ) : '';
-
-	return '' === $back ? $fallback : wp_validate_redirect( $back, $fallback );
-}
-
-/**
- * admin-post.php?action=pgds_set_locale: switch the current user's interface language, then go back.
- */
-function pgds_handle_set_locale() {
-	// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in pgds_shell_apply_locale_request().
-	$result = pgds_shell_apply_locale_request( wp_unslash( $_POST ), get_current_user_id() );
-	if ( is_wp_error( $result ) ) {
-		wp_die( esc_html( $result->get_error_message() ), esc_html( 'Không đổi được ngôn ngữ' ), array( 'response' => (int) ( $result->get_error_data()['status'] ?? 403 ) ) );
-	}
-	wp_safe_redirect( $result );
-	exit;
-}
-add_action( 'admin_post_pgds_set_locale', 'pgds_handle_set_locale' );
 
 /**
  * Body class so the shell styles apply only where it is active.
