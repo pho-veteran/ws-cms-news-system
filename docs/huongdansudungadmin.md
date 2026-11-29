@@ -18,7 +18,7 @@ Một bài đi qua ba bước: **PV viết → BTV duyệt → QTV xuất bản*
 
 *(Phần này vừa một trang in. Hình minh họa ở mục 1.1.)*
 
-1. **Đăng nhập.** Lần đầu, mở link kích hoạt QTV gửi qua Zalo/Messenger, đặt mật khẩu (link dùng một lần, hết hạn sau 72 giờ). Những lần sau, vào địa chỉ trang quản trị (`…/wp-admin`) và đăng nhập. Quên mật khẩu thì nhờ QTV bấm **Đặt lại MK** để gửi link mới.
+1. **Đăng nhập.** QTV tạo tài khoản và đưa bạn **tên đăng nhập**, **mật khẩu** và địa chỉ đăng nhập. Vào địa chỉ trang quản trị (`…/wp-admin`) và đăng nhập. Quên mật khẩu thì nhờ QTV bấm **Đặt lại MK** để đặt mật khẩu mới cho bạn.
 2. **Tòa soạn** là trang đầu tiên. Ba cột: **Cần sửa lại** (bài BTV trả về), **Đang viết**, **Đã gửi, đang chờ**. Dưới đó là **Thông báo** (chấm đỏ là chưa đọc) và **Lịch xuất bản**.
 3. **Viết bài.** Bấm nút đen **Viết bài** góc trên bên phải, chọn loại: **Bài viết** (tin thường), **E-magazine**, **Video** hoặc **Vietnam Buddhism** (tiếng Anh). Bài chỉ được tạo khi bạn bấm Lưu.
 4. **Điền bài:**
@@ -101,15 +101,13 @@ Trên điện thoại, danh sách xếp thành thẻ; bấm nút ☰ góc trái 
 ![Bài có giờ đề xuất: nút Lên lịch (Schedule)](image/admin-guide/qtv-03-len-lich.png)
 
 **Thành viên.**
-- **Thêm:** bấm **Thêm thành viên**, nhập **Họ và tên**, **Email**, **Nhóm / lớp** (không bắt buộc), chọn vai trò, bấm **Tạo tài khoản**. Hộp **Đã thêm thành viên** hiện **link kích hoạt**: bấm **Sao chép** và **tự gửi** cho người đó qua Zalo hoặc Messenger. Tòa soạn không gửi email. Link dùng một lần, hết hạn sau 72 giờ. Bấm **Thêm người tiếp theo** để thêm tiếp.
+- **Thêm:** bấm **Thêm thành viên**, nhập **Họ và tên**, **Email**, **Tên đăng nhập** (bỏ trống thì tự tạo từ email), chọn vai trò, **Nhóm / lớp** (không bắt buộc) và **Mật khẩu** (ít nhất 8 ký tự; bấm **Tạo ngẫu nhiên** để có mật khẩu 16 ký tự). Bấm **Tạo tài khoản**. Hộp **Đã thêm thành viên** hiện **tên đăng nhập**, **mật khẩu** và **địa chỉ đăng nhập**, mỗi dòng có nút **Sao chép**: tự gửi cho người đó. Mật khẩu chỉ hiện một lần; tòa soạn không gửi email. Bấm **Thêm người tiếp theo** để thêm tiếp, hoặc **Xong**.
 - **Đổi vai trò:** chọn vai trò mới ở ô trong dòng của người đó; lưu ngay (có thông báo nhỏ). Bạn không đổi được vai trò của chính mình.
-- **Đặt lại mật khẩu:** **Đặt lại MK** tạo link mới để gửi tay.
+- **Đặt lại mật khẩu:** bấm **Đặt lại MK** ở dòng của người đó, nhập mật khẩu mới (hoặc **Tạo ngẫu nhiên**), bấm **Lưu mật khẩu**. Mật khẩu mới hiện một lần với nút **Sao chép**; mọi phiên đăng nhập của người đó bị đăng xuất. Đặt lại mật khẩu của chính bạn thì bạn phải đăng nhập lại. Tài khoản đang khóa không có nút này: mở khóa trước.
 - **Khóa:** bấm **Khóa**, xác nhận. Người đó bị đăng xuất và không đăng nhập được nữa; bài cũ vẫn giữ tên tác giả. **Mở khóa** để cho dùng lại. Khóa thay cho xóa tài khoản.
 - Chưa có nhập danh sách từ CSV: thêm từng người.
 
 ![Thành viên](image/admin-guide/qtv-04-thanh-vien.png)
-
-![Link kích hoạt sau khi thêm thành viên](image/admin-guide/qtv-05-link-kich-hoat.png)
 
 **Kỹ thuật (wp-admin).** Mục cuối menu, chỉ QTV có. Đây là các màn hình gốc của WordPress: Media, Trang, Giao diện, Plugin, Cài đặt, Người dùng, Công cụ. PV và BTV không vào được các màn hình này (hệ thống báo "Trang này không dành cho tài khoản của bạn"). Thông tin pháp lý ở chân trang phải được điền trước khi phát hành; nếu thiếu, Tòa soạn của QTV hiện nhắc **Điền ngay**.
 

@@ -53,7 +53,7 @@ Mockup (`docs/mockups/cms-admin/`) vẽ trình soạn bằng HTML tĩnh để re
 | D4 | BTV sửa bài đang hiển thị | Có: BTV giữ `edit_published_posts`, mất `publish_posts` |
 | D5 | PV xem bài người khác | Không |
 | D6 | Thông báo | Chỉ trong ứng dụng: mục Thông báo trên trang Tòa soạn và chấm đỏ trên chuông. Không gửi email (tắt thư báo Notes trong Cài đặt › Thảo luận) |
-| D7 | Thành viên | Thêm từng người, có "Lưu và thêm người tiếp". CSV là tùy chọn, làm sau. QTV tạo link kích hoạt để tự gửi. Link kích hoạt hết hạn sau 72 giờ; reset links also last 72h site-wide (bộ lọc `password_reset_expiration`, gồm cả thư quên mật khẩu) |
+| D7 | Thành viên | Thêm từng người, có "Lưu và thêm người tiếp". CSV là tùy chọn, làm sau. QTV tạo tài khoản và đặt mật khẩu trực tiếp; không gửi email, không link kích hoạt — người dùng chọn 29/11/2026. "Đặt lại MK" cũng là QTV đặt mật khẩu mới |
 | D8 | SEO | Giữ The SEO Framework và thanh đánh giá TG/DG/I/F/A/R trong danh sách cho BTV/QTV |
 | D9 | Design | Bộ neutral chuẩn của dashboard (xem `DESIGN.md`) |
 | D10 | Điều hướng trạng thái | Menu con dưới "Bài viết" trên sidebar, có số đếm. Mục cha không có số. Trên điện thoại, sidebar mở dạng drawer |
@@ -105,7 +105,7 @@ Ghi nhớ:
 
 - **Tòa soạn:** ba hàng đợi theo vai trò, mục **Thông báo** (bài bị trả lại, bài gửi cho bạn, bài được duyệt/xuất bản, Note mới, tài khoản) và **Lịch xuất bản** (bài hẹn giờ và bài có giờ đăng đề xuất). Nguồn thông báo: các sự kiện chuyển trạng thái ở mục 4 và comment type `note`, lưu trạng thái đã đọc theo user meta.
 - **Bài viết:** danh sách một cột, lọc theo loại bài, chuyên mục, tác giả, "Gửi cho tôi". Mỗi hàng có thanh tiến độ PV · BTV · QTV, nhãn trạng thái, giờ đăng đề xuất nếu có, thanh SEO (BTV/QTV), một nút theo vai trò như mockup (mở bài để viết, sửa, duyệt hoặc xuất bản). Danh sách không có nút Duyệt, Trả bài hay Gỡ bài.
-- **Thành viên:** danh sách, đổi vai trò, khóa/mở tài khoản, thêm từng người, link kích hoạt.
+- **Thành viên:** danh sách, đổi vai trò, khóa/mở tài khoản, thêm từng người với mật khẩu QTV đặt, đặt lại mật khẩu.
 
 ## 7. Lộ trình
 
@@ -118,7 +118,7 @@ Mỗi phase một PR. CI hiện có phải xanh. Test trong `tools/tests/` sửa
 | 2. Khung và dọn route | Menu theo vai trò, menu con trạng thái, chuyển hướng, chặn màn mặc định, gọt admin bar | Test menu đúng theo vai trò; URL bị chặn trả chuyển hướng hoặc 403 |
 | 3. Danh sách và Tòa soạn | Trang Bài viết, trang Tòa soạn với Thông báo và Lịch xuất bản. Bỏ 4 menu surface | Test số đếm khớp số dòng; PV chỉ thấy bài mình |
 | 4. Trình soạn (cấu hình, không viết lại) | `allowed_block_types_all` theo loại bài, gọt panel thừa, thêm ô "Đã duyệt" và "Giờ đăng đề xuất" vào meta box PGDS hiện có, cùng các nút Duyệt, Trả bài, Gỡ bài (mục 4) | Test tạo, gửi duyệt, duyệt, xuất bản cả 4 loại bài; pattern E-magazine chèn được; SEO lưu đúng |
-| 5. Thành viên | Trang Thành viên, khóa tài khoản, link kích hoạt | Chỉ QTV vào được; tài khoản bị khóa không đăng nhập được |
+| 5. Thành viên | Trang Thành viên, khóa tài khoản, QTV đặt mật khẩu | Chỉ QTV vào được; tài khoản bị khóa không đăng nhập được |
 | 6. Phát hành | Viết lại `docs/huongdansudungadmin.md`, chạy thử với PV/BTV thật trên staging | Biên bản chạy thử, checklist rollback |
 
 ## 8. Rủi ro chính
