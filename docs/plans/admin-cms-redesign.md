@@ -53,7 +53,7 @@ Mockup (`docs/mockups/cms-admin/`) vẽ trình soạn bằng HTML tĩnh để re
 | D4 | BTV sửa bài đang hiển thị | Có: BTV giữ `edit_published_posts`, mất `publish_posts` |
 | D5 | PV xem bài người khác | Không |
 | D6 | Thông báo | Chỉ trong ứng dụng: mục Thông báo trên trang Tòa soạn và chấm đỏ trên chuông. Không gửi email (tắt thư báo Notes trong Cài đặt › Thảo luận) |
-| D7 | Thành viên | Thêm từng người, có "Lưu và thêm người tiếp". CSV là tùy chọn, làm sau. QTV tạo link kích hoạt để tự gửi |
+| D7 | Thành viên | Thêm từng người, có "Lưu và thêm người tiếp". CSV là tùy chọn, làm sau. QTV tạo link kích hoạt để tự gửi. Link kích hoạt hết hạn sau 72 giờ; reset links also last 72h site-wide (bộ lọc `password_reset_expiration`, gồm cả thư quên mật khẩu) |
 | D8 | SEO | Giữ The SEO Framework và thanh đánh giá TG/DG/I/F/A/R trong danh sách cho BTV/QTV |
 | D9 | Design | Bộ neutral chuẩn của dashboard (xem `DESIGN.md`) |
 | D10 | Điều hướng trạng thái | Menu con dưới "Bài viết" trên sidebar, có số đếm. Mục cha không có số. Trên điện thoại, sidebar mở dạng drawer |

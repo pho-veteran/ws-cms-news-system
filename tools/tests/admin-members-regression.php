@@ -4,9 +4,12 @@
  * wp eval-file tools/tests/admin-members-regression.php
  *
  * Only QTV opens the members page (others get the refusal screen with HTTP 403, over
- * HTTP with each role's auth cookie); role changes; a locked account cannot sign in,
- * loses its sessions and cannot request a reset link, and unlocking restores it; adding
- * a member creates the account with its role and group and a working activation link;
+ * HTTP with each role's auth cookie); role changes; a locked account cannot sign in (password
+ * or application password), loses its sessions and pending activation / reset keys, cannot
+ * request a reset link, and the lost-password form answers it like any other account;
+ * unlocking restores it; adding a member creates the account with its role and group and a
+ * working activation link (JSON for members.js, a 60-second one-time transient without JS);
+ * accounts outside the newsroom roles show "Khác (…)" and keep their role;
  * QTV's role, reset-link and lock handlers work as members.js and the plain forms post them;
  * QTV cannot change or lock their own account and the last active QTV stays QTV and
  * unlocked; the action handlers refuse non-QTV users and bad nonces. All fixtures are removed on exit.
@@ -195,22 +198,69 @@ try {
 	$assert( wp_authenticate( $login, $passwords[ $target ] ) instanceof WP_User, 'an active account signs in' );
 	$manager = WP_Session_Tokens::get_instance( $target );
 	$manager->create( time() + HOUR_IN_SECONDS );
+	// A link handed out before the lock, and an application password.
+	$query = array();
+	wp_parse_str( (string) wp_parse_url( (string) pgds_member_password_link( $target ), PHP_URL_QUERY ), $query );
+	$pre_lock_key = (string) ( $query['key'] ?? '' );
+	$assert( check_password_reset_key( $pre_lock_key, $login ) instanceof WP_User, 'a link issued before the lock is valid while the account is active' );
+	$app_password = WP_Application_Passwords::create_new_application_password( $target, array( 'name' => 'pgds-members-test' ) );
+	$app_auth     = static function () use ( $login, $app_password ) {
+		add_filter( 'wp_is_application_passwords_available', '__return_true', 999 );
+		add_filter( 'application_password_is_api_request', '__return_true', 999 );
+		$_SERVER['PHP_AUTH_USER'] = $login;
+		$_SERVER['PHP_AUTH_PW']   = is_array( $app_password ) ? $app_password[0] : '';
+		try {
+			return apply_filters( 'determine_current_user', false );
+		} finally {
+			unset( $_SERVER['PHP_AUTH_USER'], $_SERVER['PHP_AUTH_PW'], $GLOBALS['wp_rest_application_password_uuid'] );
+			remove_filter( 'wp_is_application_passwords_available', '__return_true', 999 );
+			remove_filter( 'application_password_is_api_request', '__return_true', 999 );
+		}
+	};
+	$assert( is_array( $app_password ) && $target === (int) $app_auth(), 'an active account signs in with its application password' );
 	$assert( true === pgds_member_set_locked( $target, true ) && pgds_member_is_locked( $target ), 'QTV locks the account' );
 	$result = wp_authenticate( $login, $passwords[ $target ] );
 	$assert( is_wp_error( $result ) && 'pgds_locked' === $result->get_error_code(), 'a locked account cannot sign in with its password' );
+	$assert( false === $app_auth(), 'a locked account cannot sign in with its application password' );
 	$assert( array() === $manager->get_all(), 'locking ends every session of the account' );
+	$assert( '' === get_userdata( $target )->user_activation_key, 'locking clears the pending activation / reset key' );
+	$assert( is_wp_error( check_password_reset_key( $pre_lock_key, $login ) ), 'a link issued before the lock fails validation after the lock' );
+	$errors = new WP_Error();
+	do_action( 'validate_password_reset', $errors, get_userdata( $target ) );
+	$assert( in_array( 'pgds_locked', $errors->get_error_codes(), true ), 'wp-login refuses to set the password of a locked account' );
 	$assert( false === pgds_member_drop_locked_session( $target ), 'a locked account is never the current user' );
 	$response = $request( $target, 'admin.php?page=pgds-newsroom' );
 	$code     = is_wp_error( $response ) ? 0 : (int) wp_remote_retrieve_response_code( $response );
 	$location = is_wp_error( $response ) ? '' : (string) wp_remote_retrieve_header( $response, 'location' );
 	$assert( 302 === $code && str_contains( $location, 'wp-login.php' ), sprintf( 'a fresh auth cookie of a locked account is sent to the login screen (HTTP %d %s)', $code, $location ) );
 	$assert( is_wp_error( get_password_reset_key( get_userdata( $target ) ) ), 'a locked account cannot get a reset link' );
+	$mails     = 0;
+	$count_out = static function ( $short ) use ( &$mails ) {
+		++$mails;
+		return false === $short ? true : $short;
+	};
+	add_filter( 'pre_wp_mail', $count_out, 999 );
+	$pagenow            = $GLOBALS['pagenow'] ?? null;
+	$GLOBALS['pagenow'] = 'wp-login.php';
+	try {
+		$result = $run_handler_full( static fn() => retrieve_password( $login ), array( 'user_login' => $login ) );
+	} finally {
+		$GLOBALS['pagenow'] = $pagenow;
+	}
+	$assert( str_contains( $result['location'], 'wp-login.php?checkemail=confirm' ) && 0 === $result['status'], sprintf( 'the lost-password form answers a locked account like any other: "check your email" (%s)', $result['location'] ) );
+	$assert( 0 === $mails && '' === get_userdata( $target )->user_activation_key, 'the lost-password form sends no email and creates no key for a locked account' );
+	remove_filter( 'pre_wp_mail', $count_out, 999 );
+	ob_start();
+	pgds_render_member_row( get_userdata( $target ) );
+	$row = (string) ob_get_clean();
+	$assert( ! str_contains( $row, 'Đặt lại MK' ) && str_contains( $row, 'Mở khóa</button>' ), 'a locked row has "Mở khóa" and no "Đặt lại MK"' );
 	$assert( is_wp_error( pgds_member_set_locked( $admin, true ) ) && ! pgds_member_is_locked( $admin ), 'QTV cannot lock their own account' );
 	$response = $request( $admin, 'admin.php?page=pgds-members' );
 	$html     = is_wp_error( $response ) ? '' : (string) wp_remote_retrieve_body( $response );
 	$assert( str_contains( $html, 'Đã khóa' ) && str_contains( $html, 'Mở khóa</button>' ) && str_contains( $html, 'class="is-locked"' ), 'the locked row shows "Đã khóa", "Mở khóa" and muted text' );
 	$assert( true === pgds_member_set_locked( $target, false ) && ! pgds_member_is_locked( $target ), 'QTV unlocks the account' );
 	$assert( wp_authenticate( $login, $passwords[ $target ] ) instanceof WP_User, 'the unlocked account signs in again' );
+	$assert( is_wp_error( check_password_reset_key( $pre_lock_key, $login ) ), 'a link issued before the lock stays dead after the unlock' );
 
 	/* ---------- Add a member ---------- */
 	$email   = 'pgds-members-' . strtolower( wp_generate_password( 8, false ) ) . '@example.invalid';
@@ -262,6 +312,76 @@ try {
 		$users[] = $second['user_id'];
 	}
 	$assert( is_array( $second ) && strtok( $email, '@' ) . '2' === $second['login'], 'a taken login gets a number suffix' );
+
+	/* ---------- Add a member through the handler ---------- */
+	wp_set_current_user( $admin );
+	$flash_key = 'pgds_member_flash_' . $admin;
+	delete_transient( $flash_key );
+	$add_email = 'pgds-members-' . strtolower( wp_generate_password( 8, false ) ) . '@example.invalid';
+	$add_post  = static fn( $mail ) => array(
+		'action'   => 'pgds_member_add',
+		'name'     => 'Lê Văn Thử',
+		'email'    => $mail,
+		'role'     => 'pv',
+		'_wpnonce' => wp_create_nonce( 'pgds_member_add' ),
+	);
+	$result    = $run_handler_full( 'pgds_handle_member_add', $add_post( $add_email ), true );
+	if ( email_exists( $add_email ) ) {
+		$users[] = (int) email_exists( $add_email );
+	}
+	$assert( true === ( $result['json']['ok'] ?? null ) && str_contains( (string) ( $result['json']['link'] ?? '' ), 'action=rp' ) && 'Lê Văn Thử' === ( $result['json']['name'] ?? '' ), 'the add handler (JSON, members.js) returns the activation link in the response' );
+	$assert( false === get_transient( $flash_key ), 'the add handler (JSON) stores no link in a transient' );
+	$result = $run_handler_full( 'pgds_handle_member_add', $add_post( $add_email ), true );
+	$assert( false === ( $result['json']['ok'] ?? null ) && 'email' === ( $result['json']['field'] ?? '' ), 'the add handler (JSON) refuses a taken email and names the field' );
+	$plain_email = 'pgds-members-' . strtolower( wp_generate_password( 8, false ) ) . '@example.invalid';
+	$result      = $run_handler_full( 'pgds_handle_member_add', $add_post( $plain_email ) );
+	if ( email_exists( $plain_email ) ) {
+		$users[] = (int) email_exists( $plain_email );
+	}
+	if ( ! wp_using_ext_object_cache() ) {
+		$ttl = (int) get_option( '_transient_timeout_' . $flash_key ) - time();
+		$assert( $ttl > 0 && $ttl <= MINUTE_IN_SECONDS, sprintf( 'the no-JS fallback keeps the link at most 60 seconds (%ds)', $ttl ) );
+	}
+	$flash = pgds_member_take_flash();
+	$assert( str_contains( $result['location'], 'page=pgds-members' ) && str_contains( (string) ( $flash['created']['link'] ?? '' ), 'action=rp' ), 'the add handler (plain form) hands the link to the next page load' );
+	$assert( array() === pgds_member_take_flash(), 'the no-JS link is deleted once displayed' );
+
+	/* ---------- A failed activation key is explained, not an empty box ---------- */
+	$fail_email = 'pgds-members-' . strtolower( wp_generate_password( 8, false ) ) . '@example.invalid';
+	add_filter( 'allow_password_reset', '__return_false', 999 );
+	try {
+		$result = $run_handler_full( 'pgds_handle_member_add', $add_post( $fail_email ), true );
+	} finally {
+		remove_filter( 'allow_password_reset', '__return_false', 999 );
+	}
+	if ( email_exists( $fail_email ) ) {
+		$users[] = (int) email_exists( $fail_email );
+	}
+	$assert( true === ( $result['json']['ok'] ?? null ) && '' === ( $result['json']['link'] ?? null ) && pgds_member_link_failed_text() === ( $result['json']['message'] ?? '' ), 'when the key cannot be created, the add handler says to use "Đặt lại MK"' );
+	ob_start();
+	pgds_render_member_created( array( 'name' => 'Lê Văn Thử', 'link' => '' ) );
+	$box = (string) ob_get_clean();
+	$assert( str_contains( $box, 'Không tạo được link kích hoạt. Dùng nút Đặt lại MK để tạo lại.' ) && ! str_contains( $box, 'pgds-linkbox' ), 'the drawer shows the hint instead of an empty link box' );
+
+	/* ---------- Accounts outside the newsroom roles keep their role ---------- */
+	foreach ( array( 'author', 'subscriber', 'contributor' ) as $other_role ) {
+		$other = $create_user( $other_role );
+		ob_start();
+		pgds_render_member_row( get_userdata( $other ) );
+		$row      = (string) ob_get_clean();
+		$expected = 'Khác (' . translate_user_role( wp_roles()->role_names[ $other_role ] ) . ')';
+		$assert( str_contains( $row, '<option value="" selected disabled>' . esc_html( $expected ) . '</option>' ) && ! preg_match( '/value="(pv|btv|qtv)" selected/', $row ), sprintf( 'an account with role %s shows "%s", not a newsroom role', $other_role, $expected ) );
+		$result = $run_handler_full(
+			'pgds_handle_member_role',
+			array(
+				'action'   => 'pgds_member_role',
+				'user_id'  => $other,
+				'_wpnonce' => wp_create_nonce( 'pgds_member_role_' . $other ),
+			),
+			true
+		);
+		$assert( false === ( $result['json']['ok'] ?? null ) && array( $other_role ) === array_values( get_userdata( $other )->roles ), sprintf( 'saving an account with role %s without choosing a role keeps its role', $other_role ) );
+	}
 
 	/* ---------- Last sign-in ---------- */
 	pgds_member_record_login( $login, get_userdata( $target ) );
@@ -429,6 +549,15 @@ try {
 			)
 		);
 		$assert( 403 === $status && ! pgds_member_is_locked( $target ), strtoupper( pgds_user_workflow_role( $user_id ) ) . ' cannot lock an account through admin-post.php (403)' );
+		$before = get_userdata( $target )->user_activation_key;
+		$status = $run_handler(
+			'pgds_handle_member_reset',
+			array(
+				'user_id'  => $target,
+				'_wpnonce' => wp_create_nonce( 'pgds_member_reset_' . $target ),
+			)
+		);
+		$assert( 403 === $status && get_userdata( $target )->user_activation_key === $before, strtoupper( pgds_user_workflow_role( $user_id ) ) . ' cannot create a reset link through admin-post.php (403)' );
 		$status = $run_handler( 'pgds_handle_member_add', array( 'name' => 'X', 'email' => 'x@example.invalid', '_wpnonce' => wp_create_nonce( 'pgds_member_add' ) ) );
 		$assert( 403 === $status && ! email_exists( 'x@example.invalid' ), strtoupper( pgds_user_workflow_role( $user_id ) ) . ' cannot add a member through admin-post.php (403)' );
 	}

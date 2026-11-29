@@ -41,7 +41,9 @@
 		} );
 		const data = await response.json().catch( () => ( {} ) );
 		if ( ! response.ok || ! data.ok ) {
-			throw new Error( data.message || 'Không lưu được thay đổi. Thử lại sau.' );
+			const error = new Error( data.message || 'Không lưu được thay đổi. Thử lại sau.' );
+			error.field = data.field || '';
+			throw error;
 		}
 		return data;
 	};
@@ -142,19 +144,66 @@
 			}
 		} );
 		const form = drawer.querySelector( '[data-pgds-member-add]' );
+		const createdTemplate = document.getElementById( 'pgds-member-created' );
+		let created = false;
+		// The activation link travels only in the JSON response; the plain post is the no-JS fallback.
+		const showCreated = ( data ) => {
+			const content = createdTemplate.content.cloneNode( true );
+			content.querySelector( '[data-pgds-created-name]' ).textContent = 'Đã tạo tài khoản cho ' + data.name + '.';
+			if ( data.link ) {
+				content.querySelector( '[data-pgds-created-failed]' ).remove();
+				content.querySelector( '.pgds-linkbox input' ).value = data.link;
+			} else {
+				content.querySelectorAll( '[data-pgds-created-link]' ).forEach( ( node ) => node.remove() );
+			}
+			drawer.querySelector( '#pgds-member-drawer-title' ).textContent = 'Đã thêm thành viên';
+			form.replaceWith( content );
+			created = true;
+			// Focus moves into the new content; "Sao chép" is the next thing to do.
+			const next = drawer.querySelector( '.pgds-linkbox [data-pgds-copy]' ) || drawer.querySelector( '.pgds-drawer__foot [data-pgds-dialog-close]' );
+			if ( next ) {
+				next.focus();
+			}
+		};
 		if ( form ) {
-			form.addEventListener( 'submit', ( event ) => {
+			form.addEventListener( 'submit', async ( event ) => {
 				const name = form.elements.name.value.trim();
 				const email = form.elements.email.value.trim();
 				const emailOk = /^\S+@\S+\.\S+$/.test( email );
 				form.elements.name.closest( '.pgds-field' ).classList.toggle( 'is-error', ! name );
 				form.elements.email.closest( '.pgds-field' ).classList.toggle( 'is-error', ! emailOk );
+				form.elements.login.closest( '.pgds-field' ).classList.remove( 'is-error' );
 				if ( ! name || ! emailOk ) {
 					event.preventDefault();
 					toast( 'Cần nhập họ tên và email hợp lệ.', true );
+					return;
+				}
+				if ( ! createdTemplate ) {
+					return;
+				}
+				event.preventDefault();
+				const submit = form.querySelector( '[type="submit"]' );
+				submit.disabled = true;
+				try {
+					showCreated( await post( form ) );
+				} catch ( error ) {
+					if ( form.elements[ error.field ] ) {
+						form.elements[ error.field ].closest( '.pgds-field' ).classList.add( 'is-error' );
+					}
+					toast( error.message, true );
+				} finally {
+					submit.disabled = false;
 				}
 			} );
 		}
+		// The table lists the new member after the drawer closes.
+		drawer.addEventListener( 'close', () => {
+			if ( created ) {
+				const url = new window.URL( window.location.href );
+				url.searchParams.delete( 'add' );
+				window.location.assign( url.toString() );
+			}
+		} );
 	}
 	document.querySelectorAll( 'dialog[data-pgds-open]' ).forEach( ( dialog ) => {
 		if ( dialog === drawer ) {

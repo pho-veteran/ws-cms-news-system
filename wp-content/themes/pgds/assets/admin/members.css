@@ -114,6 +114,7 @@ body.wp-core-ui .pgds-role-card input[type="radio"] { margin: 3px 3px 0 5px; acc
 body.pgds-shell .pgds-linkbox .pgds-input { flex: 1; font-family: ui-monospace, Consolas, monospace; font-size: var(--pgds-fs-sm); }
 .pgds-success-box { background: var(--pgds-success-50); border: 1px solid var(--pgds-n-200); border-radius: var(--pgds-r-md); padding: var(--pgds-sp-4); }
 .pgds-success-box strong { display: block; font-weight: 700; }
+.pgds-success-box .pgds-link-failed { color: var(--pgds-destructive-700); }
 
 /* A link styled as a button ("Thêm người tiếp theo") keeps the 36px border-box height of <button>. */
 a.pgds-btn { box-sizing: border-box; }
