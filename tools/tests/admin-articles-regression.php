@@ -512,6 +512,9 @@ try {
 	$union = array_unique( array_merge( $page_one, $page_two ) );
 	$assert( 23 === $pager_count && 23 === (int) $pager_query->found_posts && 20 === count( $pager_query->posts ), sprintf( 'found_posts equals the count (%d / %d) and page 1 holds min(20, count) rows (%d)', $pager_query->found_posts, $pager_count, count( $pager_query->posts ) ) );
 	$assert( 20 === count( $page_one ) && 3 === count( $page_two ) && 23 === $declared_one && 23 === $declared_two && 23 === count( $union ) && ! array_diff( $paged, $union ), sprintf( 'the two pages hold 20 + 3 distinct rows that add up to the count (%d + %d, declared %d / %d, %d distinct)', count( $page_one ), count( $page_two ), $declared_one, $declared_two, count( $union ) ) );
+	$first_html = pgds_render_article_pager( 1, 2, admin_url( 'admin.php?page=pgds-articles' ) );
+	$assert( str_contains( $first_html, '<span class="pgds-btn pgds-pager__step" aria-disabled="true">' ) && str_contains( $first_html, 'aria-current="page" aria-label="Trang 1"' ) && 1 === preg_match( '#<a class="pgds-btn pgds-pager__step" href="[^"]*paged=2[^"]*">Trang sau#', $first_html ), 'page 1 of 2: "Trang trước" disabled, page 1 current, "Trang sau" links to page 2' );
+	$assert( array( 1, 0, 4, 5, 6, 0, 10 ) === pgds_article_pager_numbers( 5, 10 ) && array( 1, 2, 3 ) === pgds_article_pager_numbers( 2, 3 ) && array( 1, 2, 3, 4, 0, 9 ) === pgds_article_pager_numbers( 3, 9 ), 'the pager shows the first, last and current page with one neighbour each, "…" for longer gaps' );
 	wp_set_current_user( $original_user );
 } catch ( Throwable $exception ) {
 	$assert( false, $exception->getMessage() );

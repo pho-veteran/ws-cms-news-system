@@ -264,6 +264,70 @@ function pgds_render_progress( $status, $post = null ) {
 }
 
 /**
+ * Page numbers shown by the list pager: the first, the last and the current page with one
+ * neighbour on each side; 0 marks a gap ("…").
+ *
+ * @param int $current Current page.
+ * @param int $pages   Number of pages.
+ * @return int[]
+ */
+function pgds_article_pager_numbers( $current, $pages ) {
+	$keep = array_unique( array_filter( array( 1, $current - 1, $current, $current + 1, $pages ), static fn( $n ) => $n >= 1 && $n <= $pages ) );
+	sort( $keep );
+	$out  = array();
+	$last = 0;
+	foreach ( $keep as $n ) {
+		if ( $n - $last === 2 ) {
+			$out[] = $n - 1; // A one-page gap is shown as that page, not as "…".
+		} elseif ( $n - $last > 2 ) {
+			$out[] = 0;
+		}
+		$out[] = $n;
+		$last  = $n;
+	}
+
+	return $out;
+}
+
+/**
+ * List pager: "Trang trước" and "Trang sau" buttons on either side of the page numbers.
+ * The ends of the range keep the buttons, disabled, so the numbers do not move.
+ *
+ * @param int    $current Current page.
+ * @param int    $pages   Number of pages.
+ * @param string $base    List URL without `paged`.
+ * @return string
+ */
+function pgds_render_article_pager( $current, $pages, $base ) {
+	$current = max( 1, min( (int) $current, (int) $pages ) );
+	$url     = static fn( $n ) => esc_url( add_query_arg( 'paged', $n, $base ) );
+	$chevron = static fn( $d ) => '<svg class="pgds-i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' . $d . '"/></svg>';
+	$side    = static function ( $target, $enabled, $label, $icon, $after ) use ( $url ) {
+		$inner = $after ? esc_html( $label ) . $icon : $icon . esc_html( $label );
+		return $enabled
+			? sprintf( '<a class="pgds-btn pgds-pager__step" href="%1$s">%2$s</a>', $url( $target ), $inner )
+			: sprintf( '<span class="pgds-btn pgds-pager__step" aria-disabled="true">%s</span>', $inner );
+	};
+
+	$html  = sprintf( '<nav class="pgds-pager" aria-label="%s">', esc_attr( sprintf( 'Phân trang, trang %1$d / %2$d', $current, $pages ) ) );
+	$html .= $side( $current - 1, $current > 1, 'Trang trước', $chevron( 'M15 6l-6 6 6 6' ), false );
+	$html .= '<span class="pgds-pager__pages">';
+	foreach ( pgds_article_pager_numbers( $current, $pages ) as $n ) {
+		if ( 0 === $n ) {
+			$html .= '<span class="pgds-pager__gap" aria-hidden="true">…</span>';
+		} elseif ( $n === $current ) {
+			$html .= sprintf( '<span class="pgds-btn pgds-pager__num is-current" aria-current="page" aria-label="Trang %1$d"><span>%1$d</span></span>', $n );
+		} else {
+			$html .= sprintf( '<a class="pgds-btn pgds-pager__num" href="%1$s" aria-label="Trang %2$d">%2$d</a>', $url( $n ), $n );
+		}
+	}
+	$html .= '</span>';
+	$html .= $side( $current + 1, $current < $pages, 'Trang sau', $chevron( 'M9 6l6 6-6 6' ), true );
+
+	return $html . '</nav>';
+}
+
+/**
  * Editorial surface (article type) of a post.
  *
  * @param int $post_id Post ID.
@@ -803,15 +867,7 @@ function pgds_render_articles_page() {
 			?>
 			<div class="pgds-list-foot">
 				<span><?php echo esc_html( sprintf( '%d bài', (int) $query->found_posts ) ); ?></span>
-				<span class="pgds-pager">
-					<?php if ( $filters['paged'] > 1 ) : ?>
-						<a href="<?php echo esc_url( add_query_arg( 'paged', $filters['paged'] - 1, $base ) ); ?>">Trang trước</a>
-					<?php endif; ?>
-					<span><?php echo esc_html( sprintf( 'Trang %1$d / %2$d', $filters['paged'], $pages ) ); ?></span>
-					<?php if ( $filters['paged'] < $pages ) : ?>
-						<a href="<?php echo esc_url( add_query_arg( 'paged', $filters['paged'] + 1, $base ) ); ?>">Trang sau</a>
-					<?php endif; ?>
-				</span>
+				<?php echo pgds_render_article_pager( (int) $filters['paged'], $pages, $base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped while building. ?>
 			</div>
 			<?php
 		} else {

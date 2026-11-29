@@ -126,9 +126,14 @@
 .pgds-callout b { color: var(--pgds-destructive-700); font-weight: 700; }
 .pgds-empty { padding: 56px var(--pgds-sp-6); text-align: center; color: var(--pgds-n-500); }
 .pgds-empty strong { display: block; color: var(--pgds-n-900); font-size: var(--pgds-fs-lg); margin-bottom: 4px; }
-.pgds-list-foot { display: flex; justify-content: space-between; gap: var(--pgds-sp-3); padding: 10px var(--pgds-sp-5); font-size: var(--pgds-fs-sm); color: var(--pgds-n-500); border-top: 1px solid var(--pgds-n-200); }
-.pgds-pager { display: inline-flex; gap: var(--pgds-sp-3); }
-.pgds-page .pgds-pager a { color: var(--pgds-n-900); font-weight: 600; }
+.pgds-list-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--pgds-sp-3); padding: 12px var(--pgds-sp-5); font-size: var(--pgds-fs-sm); color: var(--pgds-n-500); border-top: 1px solid var(--pgds-n-200); }
+/* Pager: "Trang trước" and "Trang sau" buttons around the page numbers; 36px controls (DESIGN.md Buttons). */
+.pgds-pager { display: flex; align-items: center; gap: var(--pgds-sp-2); }
+.pgds-pager__pages { display: flex; align-items: center; gap: var(--pgds-sp-1); }
+.pgds-pager .pgds-pager__num { min-width: 36px; padding: 0 10px; font-variant-numeric: tabular-nums; }
+body.wp-admin.pgds-shell .pgds-pager .pgds-pager__num.is-current { background: var(--pgds-primary); border-color: var(--pgds-primary); color: var(--pgds-on-primary); font-weight: 600; cursor: default; }
+.pgds-pager__gap { min-width: 20px; text-align: center; color: var(--pgds-n-500); }
+.pgds-pager .pgds-pager__step[aria-disabled="true"] { pointer-events: none; }
 
 /* ---------- Tòa soạn: one surface, three queues ---------- */
 .pgds-hello { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--pgds-sp-4); margin-bottom: var(--pgds-sp-6); flex-wrap: wrap; }
@@ -218,4 +223,12 @@
 	.pgds-row .pgds-row__lad { grid-column: 1 / -1; }
 	.pgds-thumb { width: 64px; height: 44px; }
 	.pgds-meta > span { white-space: normal; }
+}
+/* Phone: the pager takes its own full-width row, the two step buttons at the edges. */
+@media (max-width: 860px) {
+	.pgds-list-foot .pgds-pager { flex: 1 0 100%; justify-content: space-between; }
+}
+@media (max-width: 480px) {
+	.pgds-pager .pgds-pager__step { padding: 0 10px; }
+	.pgds-pager__pages .pgds-pager__num:not(.is-current):not(:first-child):not(:last-child) { display: none; }
 }
