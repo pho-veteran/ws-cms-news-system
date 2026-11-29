@@ -1,0 +1,139 @@
+/* ==========================================================================
+   Tòa soạn PGDS: "Thành viên" (members table, member drawer, refusal screen).
+   Ported from docs/mockups/cms-admin/app.css; tokens come from shell.css (DESIGN.md).
+   Plain CSS, no build step. Loaded only on admin.php?page=pgds-members.
+   ========================================================================== */
+.pgds-page { color: var(--pgds-n-900); font-size: var(--pgds-fs-md); line-height: 1.43; }
+.pgds-page p { font-size: var(--pgds-fs-md); line-height: 1.43; }
+
+/* ---------- Page head ---------- */
+.pgds-members .pgds-page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--pgds-sp-4); margin-bottom: var(--pgds-sp-6); flex-wrap: wrap; }
+.pgds-members .pgds-page-head .pgds-page__title { margin: 0; text-wrap: balance; }
+.pgds-members .pgds-page-sub { color: var(--pgds-n-500); margin: 4px 0 0; }
+.pgds-members .pgds-page-actions { display: flex; gap: var(--pgds-sp-2); flex-wrap: wrap; }
+
+/* ---------- Refusal screen (non-QTV) ---------- */
+.pgds-page > .pgds-empty { padding: 56px var(--pgds-sp-6); text-align: center; color: var(--pgds-n-500); }
+.pgds-page > .pgds-empty strong { display: block; color: var(--pgds-n-900); font-size: var(--pgds-fs-lg); font-weight: 700; margin-bottom: 4px; }
+
+/* ---------- Table ---------- */
+.pgds-tbl-wrap { background: var(--pgds-n-0); border: 1px solid var(--pgds-n-200); border-radius: var(--pgds-r-lg); overflow-x: auto; box-shadow: none; }
+.pgds-tbl { width: 100%; border-collapse: collapse; }
+.pgds-tbl th { text-align: left; font-size: var(--pgds-fs-sm); line-height: 1.43; color: var(--pgds-n-500); font-weight: 600; padding: 10px var(--pgds-sp-3); border-bottom: 1px solid var(--pgds-n-200); white-space: nowrap; }
+.pgds-tbl td { padding: 12px var(--pgds-sp-3); border-bottom: 1px solid var(--pgds-n-100); vertical-align: middle; font-size: var(--pgds-fs-md); line-height: 1.43; color: var(--pgds-n-900); }
+.pgds-tbl tr:last-child td { border-bottom: 0; }
+.pgds-tbl tr.is-locked td,
+.pgds-tbl tr.is-locked .pgds-who b { color: var(--pgds-n-500); }
+/* The role select of a locked row is muted too, at rest and on hover or focus (shell.css sets n-900). */
+body.wp-core-ui .pgds-tbl tr.is-locked select,
+body.wp-core-ui .pgds-tbl tr.is-locked select:is(:hover, :focus, :active) { color: var(--pgds-n-500); }
+.pgds-tbl td:last-child { white-space: nowrap; }
+.pgds-tbl form { margin: 0; }
+.pgds-tbl .pgds-row-actions { display: flex; gap: 6px; flex-wrap: nowrap; justify-content: flex-start; }
+.pgds-who { display: flex; align-items: center; gap: 10px; }
+.pgds-who b { display: block; font-weight: 600; color: var(--pgds-n-900); }
+.pgds-who small { color: var(--pgds-n-500); font-size: var(--pgds-fs-sm); }
+.pgds-members .pgds-avatar { color: var(--pgds-n-800); }
+
+/* ---------- Controls ---------- */
+body.pgds-shell .pgds-input {
+	box-sizing: border-box;
+	width: 100%;
+	height: 36px;
+	min-height: 0;
+	margin: 0;
+	padding: 0 10px;
+	border: 1px solid var(--pgds-n-300);
+	border-radius: var(--pgds-r-md);
+	background-color: var(--pgds-n-0);
+	color: var(--pgds-n-900);
+	font: inherit;
+	font-size: var(--pgds-fs-md);
+	line-height: 1.43;
+	box-shadow: none;
+}
+/* Selects and radios are the native controls styled by shell.css (appearance:auto, no chevron image). */
+body.pgds-shell .pgds-input:disabled { background-color: var(--pgds-n-100); color: var(--pgds-n-500); }
+body.pgds-shell .pgds-input:focus { border-color: var(--pgds-n-300); box-shadow: var(--pgds-focus-ring); outline: none; }
+body.pgds-shell .pgds-input::placeholder { color: var(--pgds-n-500); opacity: 1; }
+.pgds-field { margin: 0 0 var(--pgds-sp-4); }
+.pgds-field:last-child { margin-bottom: 0; }
+.pgds-fieldset { border: 0; padding: 0; margin: 0 0 var(--pgds-sp-4); min-width: 0; }
+/* The browser's 2px legend padding, as in the mockup. */
+.pgds-fieldset > legend.pgds-label { padding: 0 2px; }
+.pgds-label { display: flex; justify-content: space-between; gap: var(--pgds-sp-2); margin-bottom: 6px; padding: 0; font-weight: 600; font-size: var(--pgds-fs-sm); line-height: 1.43; color: var(--pgds-n-900); }
+.pgds-req { color: var(--pgds-destructive); }
+.pgds-counter { font-weight: 400; color: var(--pgds-n-500); }
+.pgds-help { font-size: var(--pgds-fs-sm); line-height: 1.43; color: var(--pgds-n-500); margin: 5px 0 0; }
+.pgds-page .pgds-help { font-size: var(--pgds-fs-sm); }
+.pgds-field.is-error .pgds-input { border-color: var(--pgds-destructive); box-shadow: 0 0 0 3px var(--pgds-destructive-50); }
+
+/* ---------- Pills ---------- */
+.pgds-pill { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: var(--pgds-r-pill); border: 1px solid var(--pgds-n-200); background: var(--pgds-n-0); color: var(--pgds-n-700); font-size: var(--pgds-fs-xs); font-weight: 500; white-space: nowrap; box-sizing: border-box; }
+.pgds-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--pgds-dot, var(--pgds-n-400)); }
+.pgds-pill.pgds-st-publish { --pgds-dot: var(--pgds-success); }
+.pgds-pill.pgds-st-unpublished { --pgds-dot: var(--pgds-n-700); }
+
+/* ---------- Member drawer (right side) ---------- */
+dialog.pgds-drawer {
+	position: fixed;
+	inset: 0 0 0 auto;
+	box-sizing: border-box;
+	/* % of the viewport without its scrollbar (100vw would push the panel past the left edge). */
+	width: min(460px, 100%);
+	max-width: 100%;
+	height: 100%;
+	max-height: none;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: var(--pgds-n-0);
+	color: var(--pgds-n-900);
+	box-shadow: var(--pgds-sh-modal);
+	font-family: var(--pgds-font);
+	font-size: var(--pgds-fs-md);
+	line-height: 1.43;
+	flex-direction: column;
+}
+dialog.pgds-drawer[open] { display: flex; }
+dialog.pgds-drawer::backdrop { background: var(--pgds-backdrop); }
+.pgds-drawer__form { display: flex; flex-direction: column; flex: 1; min-height: 0; margin: 0; }
+.pgds-drawer__head { display: flex; align-items: center; justify-content: space-between; padding: var(--pgds-sp-4) var(--pgds-sp-5); border-bottom: 1px solid var(--pgds-n-200); }
+.pgds-drawer__head h2 { margin: 0; padding: 0; font-size: var(--pgds-fs-xl); line-height: 1.43; font-weight: 700; color: var(--pgds-n-900); }
+.pgds-drawer__body { padding: var(--pgds-sp-5); overflow-y: auto; flex: 1; }
+.pgds-drawer__foot { padding: var(--pgds-sp-4) var(--pgds-sp-5); border-top: 1px solid var(--pgds-n-200); display: flex; gap: var(--pgds-sp-2); justify-content: flex-end; flex-wrap: wrap; }
+.pgds-role-cards { display: grid; gap: var(--pgds-sp-2); }
+.pgds-role-card { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--pgds-n-300); border-radius: var(--pgds-r-md); cursor: pointer; }
+.pgds-role-card:has(input:checked) { border-color: var(--pgds-primary); box-shadow: inset 0 0 0 1px var(--pgds-primary); }
+/* The browser's own radio margins (3px 3px 0 5px), as in the mockup; shell.css zeroes them inside labels. */
+body.wp-core-ui .pgds-role-card input[type="radio"] { margin: 3px 3px 0 5px; accent-color: var(--pgds-n-900); }
+.pgds-role-card b { display: block; font-weight: 700; }
+.pgds-role-card small { color: var(--pgds-n-500); font-size: var(--pgds-fs-sm); }
+.pgds-linkbox { display: flex; gap: 6px; }
+.pgds-modal .pgds-linkbox { margin-top: var(--pgds-sp-3); }
+body.pgds-shell .pgds-linkbox .pgds-input { flex: 1; font-family: ui-monospace, Consolas, monospace; font-size: var(--pgds-fs-sm); }
+.pgds-success-box { background: var(--pgds-success-50); border: 1px solid var(--pgds-n-200); border-radius: var(--pgds-r-md); padding: var(--pgds-sp-4); }
+.pgds-success-box strong { display: block; font-weight: 700; }
+.pgds-success-box .pgds-link-failed { color: var(--pgds-destructive-700); }
+
+/* ---------- Toast ---------- */
+.pgds-toast { position: fixed; bottom: var(--pgds-sp-6); left: 50%; transform: translateX(-50%); z-index: 100000; display: flex; gap: 8px; align-items: center; max-width: min(640px, 92vw); padding: 11px 16px; border-radius: var(--pgds-r-md); background: var(--pgds-primary); color: var(--pgds-on-primary); box-shadow: var(--pgds-sh-modal); font-size: var(--pgds-fs-md); line-height: 1.43; animation: pgds-toast-in .3s var(--pgds-ease); }
+.pgds-toast .pgds-i { color: var(--pgds-n-0); }
+.pgds-toast.is-error { background: var(--pgds-destructive); }
+@keyframes pgds-toast-in { from { transform: translate(-50%, 8px); opacity: .4; } }
+@media (prefers-reduced-motion: reduce) {
+	.pgds-toast { animation: none; }
+}
+
+/* ---------- Narrow screens: the table becomes stacked cards ---------- */
+@media (max-width: 860px) {
+	.pgds-tbl thead { display: none; }
+	.pgds-tbl, .pgds-tbl tbody, .pgds-tbl tr, .pgds-tbl td { display: block; width: 100%; box-sizing: border-box; }
+	.pgds-tbl tr { padding: var(--pgds-sp-3) var(--pgds-sp-4); border-bottom: 1px solid var(--pgds-n-200); }
+	.pgds-tbl tr:last-child { border-bottom: 0; }
+	.pgds-tbl td { border: 0; padding: 4px 0; }
+	.pgds-tbl td[data-label]::before { content: attr(data-label) ": "; color: var(--pgds-n-500); }
+	.pgds-tbl td:first-child { padding-bottom: var(--pgds-sp-2); }
+	.pgds-tbl td .pgds-select { width: 100% !important; }
+	.pgds-tbl td:last-child { white-space: normal; padding-top: var(--pgds-sp-2); }
+}

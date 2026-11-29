@@ -90,7 +90,8 @@ WP URL dùng cùng khóa trạng thái với mockup (`draft`, `returned`, `pendi
 | A6 | Thân trang Tòa soạn và Bài viết là placeholder trong Phase 2 | Phase 3 (#65) mới dựng; S3–S8 kiểm từ #65 |
 | A7 | Khác biệt khử răng cưa chữ / render font giữa file local và WordPress | Không phải khác biệt thiết kế |
 | A8 | Icon menu sidebar và drawer là Dashicons của WordPress thay cho icon nét mảnh của mockup. Vẫn phải cỡ 18px, màu theo chữ của mục (n-600 lúc thường, gần đen khi hover/hiện tại) và không đè lên nhãn | Người dùng duyệt ngày 29/11/2026, khi review Phase 2 (PR #72) |
-| A10 | Liên kết bỏ qua (skip link) của WordPress ("Skip to main content", "Skip to toolbar") hiện khi nhấn Tab, kiểu nút chính gần đen 36px góc trên trái, che tạm nút menu trên điện thoại khi đang được focus | Mockup không vẽ skip link; giữ cho người dùng bàn phím (truy cập). Kiro quyết định theo ủy quyền của người dùng, 29/11/2026. (A9 dành cho PR #67) |
+| A9 | Nút "Nhập từ CSV (tùy chọn)" và hộp thoại CSV chưa có trên Thành viên | D7 và #67: CSV làm sau; thêm từng người với "Lưu và thêm người tiếp". Kiro quyết định theo ủy quyền của người dùng, 29/11/2026 |
+| A10 | Liên kết bỏ qua (skip link) của WordPress ("Skip to main content", "Skip to toolbar") hiện khi nhấn Tab, kiểu nút chính gần đen 36px góc trên trái, che tạm nút menu trên điện thoại khi đang được focus | Mockup không vẽ skip link; giữ cho người dùng bàn phím (truy cập). Kiro quyết định theo ủy quyền của người dùng, 29/11/2026. |
 
 ## 5. Giá trị đo (trang thật, viewport 1440 trừ khi ghi khác)
 
