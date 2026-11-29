@@ -2,7 +2,8 @@
 /**
  * Editor configuration and the review controls of the PGDS meta box (EPIC #61, Phase 4).
  *
- * The block editor stays WordPress's own (plan section 2, D2). This module only:
+ * The block editor stays WordPress's own (plan section 2, D2; its look follows the mockup since D14, see
+ * editor-mockup.php). This module only:
  * - limits the insertable blocks per article type (`allowed_block_types_all`), keeping
  *   every block the five E-magazine patterns use, and offers those patterns on E-magazine
  *   articles only;

@@ -21,7 +21,8 @@
 	let metaBoxChanged = false;
 	const trackMetaBox = ( event ) => {
 		const target = event.target instanceof window.Element ? event.target : null;
-		if ( target && target.closest( '#pgds_article_meta' ) && ! target.closest( '[data-pgds-review]' ) ) {
+		// The mockup layout (editor-mockup.js) moves the homepage group and "Gửi cho" out of the box into the panel tabs.
+		if ( target && target.closest( '#pgds_article_meta, [data-pgds-moved]' ) && ! target.closest( '[data-pgds-review]' ) ) {
 			metaBoxChanged = true;
 		}
 	};

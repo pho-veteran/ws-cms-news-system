@@ -48,7 +48,7 @@ Mockup (`docs/mockups/cms-admin/`) vẽ trình soạn bằng HTML tĩnh để re
 | # | Câu hỏi | Quyết định |
 |---|---|---|
 | D1 | Khung admin | Trang riêng trong wp-admin cho Tòa soạn, Bài viết, Thành viên (`admin.php?page=pgds-*`). PHP render, JS vanilla ES2020, không import `@wordpress/*` (quy tắc CLAUDE.md) |
-| D2 | Trình soạn | **Block editor gốc của WordPress**, không thêm panel hay thanh hành động tùy biến (mục 2) |
+| D2 | Trình soạn | **Block editor gốc của WordPress**, không thêm panel hay thanh hành động tùy biến (mục 2). Phần giao diện được thay bằng D14 |
 | D3 | Duyệt 2 cấp | PV gửi → BTV duyệt → QTV xuất bản/hẹn giờ |
 | D4 | BTV sửa bài đang hiển thị | Có: BTV giữ `edit_published_posts`, mất `publish_posts` |
 | D5 | PV xem bài người khác | Không |
@@ -60,6 +60,7 @@ Mockup (`docs/mockups/cms-admin/`) vẽ trình soạn bằng HTML tĩnh để re
 | D11 | Hẹn giờ | Bài Chờ duyệt hoặc Chờ xuất bản có thể mang giờ đăng: BTV đề xuất khi duyệt, QTV xác nhận bằng lịch hẹn giờ gốc |
 | D12 | Lời Phật dạy | BTV xuất bản và hẹn giờ trực tiếp, không qua duyệt 2 cấp. Cần map quyền riêng cho CPT `pgds_teaching` (và `pgds_lunar_note`) vì BTV mất `publish_posts` của `post` |
 | D13 | Checklist E-magazine | Chỉ cảnh báo, không chặn lưu hay xuất bản (giữ như hiện nay) |
+| D14 | Giao diện trình soạn | Trình soạn khoác giao diện mockup lên block editor gốc, cách A, người dùng chọn 29/11/2026. Thay phần "không bọc Gutenberg bằng vỏ tùy biến" của D2 và mục 2: vẫn là `post.php` / `post-new.php` với block editor, autosave, khóa bài, xem trước, revisions, Notes và các nút Lưu / Gửi duyệt / Xuất bản / Lên lịch gốc. `inc/editor-mockup.php` + `assets/admin/editor-mockup.{js,css}` + `editor-canvas.css` (JS vanilla qua `window.wp`, không build) đổi header thành dòng của mockup (← Bài viết, loại bài, stepper Viết bài → Biên tập duyệt → Xuất bản, trạng thái, giờ lưu, nút), canvas 720px, panel 360px với tab Thông tin / Trang chủ / SEO / Trao đổi, và banner trên canvas. Meta box PGDS và The SEO Framework được chuyển vào các tab (PluginDocumentSettingPanel); mọi ô vẫn thuộc form meta box của Gutenberg qua thuộc tính `form`, nên lưu như cũ. Khác biệt còn lại do Gutenberg gốc ghi ở A1 |
 
 Không còn câu hỏi mở.
 
