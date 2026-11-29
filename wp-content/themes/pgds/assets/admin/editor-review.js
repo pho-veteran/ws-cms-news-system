@@ -249,8 +249,17 @@
 			const query = params.toString();
 			window.history.replaceState( window.history.state, '', window.location.pathname + ( query ? '?' + query : '' ) + window.location.hash );
 		}
-		const editor = wpData.dispatch( 'core/editor' );
-		if ( ! panelsTrimmed && editor && editor.removeEditorPanel ) {
+		// core/editor owns the panels since WordPress 6.5; older builds only had core/edit-post.
+		const editor = [ 'core/editor', 'core/edit-post' ]
+			.map( ( name ) => {
+				try {
+					return wpData.dispatch( name );
+				} catch {
+					return null;
+				}
+			} )
+			.find( ( store ) => store && 'function' === typeof store.removeEditorPanel );
+		if ( ! panelsTrimmed && editor ) {
 			config.panels.forEach( ( panel ) => editor.removeEditorPanel( panel ) );
 			panelsTrimmed = true;
 		}

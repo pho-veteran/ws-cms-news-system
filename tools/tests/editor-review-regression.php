@@ -216,7 +216,19 @@ try {
 	$assert( array( 'core/other' ) === array_column( $filtered['__experimentalBlockPatterns'], 'name' ) && array( 'text' ) === array_column( $filtered['__experimentalBlockPatternCategories'], 'name' ), 'editor settings of an article drop the E-magazine patterns and category' );
 	$assert( $settings === pgds_filter_pattern_editor_settings( $settings, $context ), 'editor settings of an E-magazine article keep them' );
 	$assert( true === apply_filters( 'allowed_block_types_all', true, new WP_Block_Editor_Context( array( 'name' => 'core/edit-site' ) ) ), 'other editors keep every block' );
-	$assert( array( 'discussion-panel', 'template' ) === pgds_trimmed_editor_panels( 'pv' ) && array() === pgds_trimmed_editor_panels( 'qtv' ), 'PV and BTV lose the Discussion and Template panels; QTV keeps them' );
+	$duplicates = array( 'taxonomy-panel-category', 'post-excerpt' );
+	$assert( array_merge( $duplicates, array( 'discussion-panel', 'template' ) ) === pgds_trimmed_editor_panels( 'pv' ) && pgds_trimmed_editor_panels( 'pv' ) === pgds_trimmed_editor_panels( 'btv' ), 'PV and BTV lose native Categories, excerpt, Discussion and Template' );
+	$assert( $duplicates === pgds_trimmed_editor_panels( 'qtv' ), 'QTV also loses the native Categories and excerpt panels (PGDS controls cover them) and keeps Discussion and Template' );
+	$format_settings = apply_filters( 'block_editor_settings_all', array( 'disablePostFormats' => false ), new WP_Block_Editor_Context( array( 'post' => get_post( $plain_post ) ) ) );
+	$assert( true === $format_settings['disablePostFormats'], 'the article editor hides the native post-format selector ("Loại nội dung" covers it)' );
+	$site_settings = apply_filters( 'block_editor_settings_all', array( 'disablePostFormats' => false ), new WP_Block_Editor_Context( array( 'name' => 'core/edit-site' ) ) );
+	$assert( false === $site_settings['disablePostFormats'], 'other editors keep the post-format setting' );
+	update_post_meta( $plain_post, '_pgds_sapo', 'Sa-pô cho nguồn tin.' );
+	$assert( 'Sa-pô cho nguồn tin.' === get_the_excerpt( $plain_post ), 'without a hand-written excerpt, feeds and REST get the sa-pô as the excerpt' );
+	wp_update_post( array( 'ID' => $plain_post, 'post_excerpt' => 'Tóm tắt viết tay.' ) );
+	$assert( 'Tóm tắt viết tay.' === get_the_excerpt( $plain_post ), 'a stored hand-written excerpt still wins over the sa-pô' );
+	wp_update_post( array( 'ID' => $plain_post, 'post_excerpt' => '' ) );
+	delete_post_meta( $plain_post, '_pgds_sapo' );
 
 	/* ---------- Four article types: create, submit, approve, publish ---------- */
 	$proposed = wp_date( 'Y-m-d\TH:i', time() + 2 * DAY_IN_SECONDS );
@@ -465,17 +477,21 @@ try {
 	$assert( false !== $dialog_at && false !== $script_at && $dialog_at < $script_at, 'the reason dialog is in the page before the review script runs' );
 	$assert( 0 === substr_count( $page, 'id="pgds-review-approve-form"' ) && 1 === substr_count( $page, 'id="pgds-review-dialog"' ), 'the approved article\'s page prints the reason dialog once and no approve form' );
 	$assert( str_contains( $page, '"X-PGDS-Surface": surface' ) && str_contains( $page, 'var surface = "article"' ), 'the editor tags its pattern requests with the article type' );
-	$assert( str_contains( $page, 'editor-review.js' ) && str_contains( $page, '"discussion-panel"' ), 'BTV editor page loads the review script with the trimmed panels' );
+	$assert( str_contains( $page, 'editor-review.js' ) && str_contains( $page, '"discussion-panel"' ) && str_contains( $page, '"taxonomy-panel-category"' ) && str_contains( $page, '"post-excerpt"' ), 'BTV editor page loads the review script with the trimmed panels, native Categories and excerpt included' );
 	$assert( str_contains( $page, 'var proposedDate = "";' ), 'BTV editor does not move the date' );
 	$before = get_post( $pending )->post_date;
 	$page   = $fetch( $admin, 'wp-admin/post.php?post=' . $pending . '&action=edit' );
 	$assert( str_contains( $page, 'var proposedDate = "' . $proposed . ':00";' ), 'QTV editor receives the proposed time for the native date (button "Lên lịch")' );
+	$assert( str_contains( $page, '"panels":["taxonomy-panel-category","post-excerpt"]' ), 'QTV editor page asks to remove the native Categories and excerpt panels' );
 	$assert( $before === get_post( $pending )->post_date && 'pending' === get_post_status( $pending ), 'opening the editor writes nothing to post_date' );
 	$assert( str_contains( $page, 'window.pgdsProposedDatePrefill = proposedDate;' ), 'QTV editor exposes the pre-filled date so the review script can revert it' );
 	$review_js = (string) file_get_contents( get_template_directory() . '/assets/admin/editor-review.js' );
 	$assert( str_contains( $review_js, "'return' === action" ) && str_contains( $review_js, 'getCurrentPostAttribute( \'date\' )' ), 'Trả bài… reverts the date edit to the stored date before the pre-save' );
 	$assert( str_contains( $review_js, 'didPostSaveRequestFail' ) && str_contains( $review_js, "'pgds-review-save-failed'" ), 'a failed pre-save stops the review action with a notice' );
 	$assert( str_contains( $review_js, "'unpublish' === action" ) && str_contains( $review_js, 'clearEntityRecordEdits' ), 'Gỡ bài… discards unsaved edits instead of saving them' );
+	$assert( str_contains( $review_js, "[ 'core/editor', 'core/edit-post' ]" ) && str_contains( $review_js, 'removeEditorPanel( panel )' ), 'panels are removed with the official editor API, falling back to core/edit-post' );
+	$admin_ux = (string) file_get_contents( get_template_directory() . '/inc/admin-ux.php' );
+	$assert( ! str_contains( $admin_ux, 'setCategoryPanelVisibility' ) && ! str_contains( $admin_ux, 'core-category-panel' ), 'the label-matching hide of the Categories panel is gone' );
 	$assert( str_contains( $review_js, "closest( '#pgds_article_meta, [data-pgds-moved]' )" ) && str_contains( $review_js, 'metaBoxChanged' ), 'edits in the PGDS meta box, also in the parts moved into the panel tabs, force the pre-save' );
 	/* Mockup layout over the block editor (D14). */
 	$mockup_js = (string) file_get_contents( get_template_directory() . '/assets/admin/editor-mockup.js' );

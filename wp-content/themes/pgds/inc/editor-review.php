@@ -7,7 +7,8 @@
  * - limits the insertable blocks per article type (`allowed_block_types_all`), keeping
  *   every block the five E-magazine patterns use, and offers those patterns on E-magazine
  *   articles only;
- * - trims editor panels the newsroom does not use (Discussion, Template) for PV and BTV;
+ * - removes the native panels a PGDS field already covers (Categories, excerpt, post format)
+ *   for every role, and trims panels the newsroom does not use (Discussion, Template) for PV and BTV;
  * - adds "Đã duyệt", "Thời gian xuất bản" / "Giờ đăng đề xuất" and the "Duyệt bài",
  *   "Trả bài…", "Gỡ bài…" buttons to the PGDS meta box. The buttons submit forms printed in
  *   the admin footer, outside Gutenberg's meta-box form, to the Phase 1 handlers
@@ -212,14 +213,60 @@ function pgds_filter_pattern_editor_settings( $settings, $context ) {
 add_filter( 'block_editor_settings_all', 'pgds_filter_pattern_editor_settings', 10, 2 );
 
 /**
- * Editor panels hidden for PV and BTV.
+ * Editor panels removed from the article editor.
+ *
+ * Every role loses the native panels that duplicate a PGDS meta-box field (one control per
+ * field): Categories, because "Loại nội dung" + "Chuyên mục bài viết" write `categories`
+ * and `_pgds_primary_cat` together, and the excerpt, because Sa-pô is the summary the theme
+ * renders (pgds_excerpt_from_sapo() hands it to feeds and REST). PV and BTV also lose
+ * Discussion and Template, which the newsroom does not use.
  *
  * @param string $role qtv|btv|pv.
  * @return string[]
  */
 function pgds_trimmed_editor_panels( $role ) {
-	return 'qtv' === $role ? array() : array( 'discussion-panel', 'template' );
+	$duplicates = array( 'taxonomy-panel-category', 'post-excerpt' );
+	return 'qtv' === $role ? $duplicates : array_merge( $duplicates, array( 'discussion-panel', 'template' ) );
 }
+
+/**
+ * Hide the native post-format selector on the article editor.
+ *
+ * "Loại nội dung" already says whether a post is a Video or an E-magazine; nothing in the
+ * theme reads the post format. The setting only drops the editor control, so the REST
+ * `format` field and the theme support stay as they were.
+ *
+ * @param array                   $settings Editor settings.
+ * @param WP_Block_Editor_Context $context  Editor context.
+ * @return array
+ */
+function pgds_disable_post_format_control( $settings, $context ) {
+	if ( isset( $context->post ) && $context->post instanceof WP_Post && 'post' === $context->post->post_type ) {
+		$settings['disablePostFormats'] = true;
+	}
+	return $settings;
+}
+add_filter( 'block_editor_settings_all', 'pgds_disable_post_format_control', 10, 2 );
+
+/**
+ * Give feeds, REST and search a sa-pô instead of an auto-trimmed body when no excerpt exists.
+ *
+ * The native excerpt panel is removed (pgds_trimmed_editor_panels()), so Sa-pô is the one
+ * summary editors write. Runs before wp_trim_excerpt() (priority 10), which leaves a
+ * non-empty excerpt untouched. A hand-written post_excerpt still wins.
+ *
+ * @param string       $excerpt Raw excerpt.
+ * @param WP_Post|null $post    Post.
+ * @return string
+ */
+function pgds_excerpt_from_sapo( $excerpt, $post = null ) {
+	if ( '' !== trim( (string) $excerpt ) || ! $post instanceof WP_Post || 'post' !== $post->post_type ) {
+		return $excerpt;
+	}
+	$sapo = trim( (string) get_post_meta( $post->ID, '_pgds_sapo', true ) );
+	return '' !== $sapo ? $sapo : $excerpt;
+}
+add_filter( 'get_the_excerpt', 'pgds_excerpt_from_sapo', 9, 2 );
 
 /* ===========================================================================
  * Review controls in the PGDS meta box.
