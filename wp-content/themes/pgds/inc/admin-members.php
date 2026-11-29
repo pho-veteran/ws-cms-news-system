@@ -136,9 +136,25 @@ function pgds_member_set_locked( $user_id, $locked ) {
 	} else {
 		delete_user_meta( $user_id, '_pgds_locked' );
 	}
+	pgds_member_notifications_changed();
 
 	return true;
 }
+
+/**
+ * Invalidate the cached "Thông báo" feeds and bell counts after an account change.
+ *
+ * Feeds are built per role (admin-newsroom.php), so a re-roled or locked account must not keep
+ * a feed cached under its old state. Also runs for role changes made on the native user screens.
+ */
+function pgds_member_notifications_changed() {
+	if ( function_exists( 'pgds_bump_notifications_version' ) ) {
+		pgds_bump_notifications_version();
+	}
+}
+add_action( 'set_user_role', 'pgds_member_notifications_changed', 10, 0 );
+add_action( 'add_user_role', 'pgds_member_notifications_changed', 10, 0 );
+add_action( 'remove_user_role', 'pgds_member_notifications_changed', 10, 0 );
 
 /**
  * Give an account one of the newsroom roles.

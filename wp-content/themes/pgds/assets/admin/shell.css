@@ -346,6 +346,8 @@ body.pgds-shell #adminmenu li.pgds-me { display: flex; align-items: center; gap:
 	gap: 6px;
 	height: 36px;
 	padding: 0 14px;
+	/* Border-box on the class so a link drawn as a button keeps the 36/32px height of a <button>. */
+	box-sizing: border-box;
 	border: 1px solid var(--pgds-n-300);
 	border-radius: var(--pgds-r-md);
 	background: var(--pgds-n-0);

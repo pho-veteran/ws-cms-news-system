@@ -23,8 +23,6 @@
 .pgds-page { color: var(--pgds-n-900); font-size: var(--pgds-fs-md); line-height: 1.43; }
 .pgds-page p { font-size: var(--pgds-fs-md); }
 .pgds-page h2 { color: var(--pgds-n-900); }
-/* Buttons drawn on <a> keep their 36/32px height including the border, like <button>. */
-.pgds-page .pgds-btn { box-sizing: border-box; }
 
 /* ---------- Page head ---------- */
 .pgds-page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--pgds-sp-4); margin-bottom: var(--pgds-sp-6); flex-wrap: wrap; }

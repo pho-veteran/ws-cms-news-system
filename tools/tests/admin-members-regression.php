@@ -192,6 +192,16 @@ try {
 	$assert( true === pgds_member_set_role( $target, 'pv' ) && 'pv' === pgds_user_workflow_role( $target ) && array( 'pgds_reporter' ) === array_values( get_userdata( $target )->roles ), 'QTV makes a QTV a PV again (only pgds_reporter)' );
 	$assert( is_wp_error( pgds_member_set_role( $target, 'author' ) ), 'an unknown role is refused' );
 	$assert( is_wp_error( pgds_member_set_role( $admin, 'pv' ) ) && 'qtv' === pgds_user_workflow_role( $admin ), 'QTV cannot change their own role' );
+	$version = pgds_notifications_version();
+	wp_set_current_user( $target ); // The feed is cached only for the user viewing it.
+	pgds_newsroom_notifications( $target );
+	wp_set_current_user( $admin );
+	$assert( is_array( pgds_notifications_cache_get( 'feed', $target, $version ) ), 'the PV feed is cached before the role change' );
+	pgds_member_set_role( $target, 'btv' );
+	$assert( $version !== pgds_notifications_version() && null === pgds_notifications_cache_get( 'feed', $target, pgds_notifications_version() ), 'a role change invalidates the cached notifications feed' );
+	$version = pgds_notifications_version();
+	get_userdata( $target )->set_role( 'pgds_reporter' );
+	$assert( $version !== pgds_notifications_version() && 'pv' === pgds_user_workflow_role( $target ), 'a role change made outside Thành viên also bumps the notifications version' );
 
 	/* ---------- Lock ---------- */
 	$login = get_userdata( $target )->user_login;
@@ -258,7 +268,9 @@ try {
 	$response = $request( $admin, 'admin.php?page=pgds-members' );
 	$html     = is_wp_error( $response ) ? '' : (string) wp_remote_retrieve_body( $response );
 	$assert( str_contains( $html, 'Đã khóa' ) && str_contains( $html, 'Mở khóa</button>' ) && str_contains( $html, 'class="is-locked"' ), 'the locked row shows "Đã khóa", "Mở khóa" and muted text' );
+	$version = pgds_notifications_version();
 	$assert( true === pgds_member_set_locked( $target, false ) && ! pgds_member_is_locked( $target ), 'QTV unlocks the account' );
+	$assert( $version !== pgds_notifications_version(), 'unlocking bumps the notifications version' );
 	$assert( wp_authenticate( $login, $passwords[ $target ] ) instanceof WP_User, 'the unlocked account signs in again' );
 	$assert( is_wp_error( check_password_reset_key( $pre_lock_key, $login ) ), 'a link issued before the lock stays dead after the unlock' );
 

@@ -116,9 +116,6 @@ body.pgds-shell .pgds-linkbox .pgds-input { flex: 1; font-family: ui-monospace, 
 .pgds-success-box strong { display: block; font-weight: 700; }
 .pgds-success-box .pgds-link-failed { color: var(--pgds-destructive-700); }
 
-/* A link styled as a button ("Thêm người tiếp theo") keeps the 36px border-box height of <button>. */
-a.pgds-btn { box-sizing: border-box; }
-
 /* ---------- Toast ---------- */
 .pgds-toast { position: fixed; bottom: var(--pgds-sp-6); left: 50%; transform: translateX(-50%); z-index: 100000; display: flex; gap: 8px; align-items: center; max-width: min(640px, 92vw); padding: 11px 16px; border-radius: var(--pgds-r-md); background: var(--pgds-primary); color: var(--pgds-on-primary); box-shadow: var(--pgds-sh-modal); font-size: var(--pgds-fs-md); line-height: 1.43; animation: pgds-toast-in .3s var(--pgds-ease); }
 .pgds-toast .pgds-i { color: var(--pgds-n-0); }
