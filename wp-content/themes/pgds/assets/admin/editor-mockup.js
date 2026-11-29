@@ -106,14 +106,19 @@
 		const current = entry.steps.indexOf( 'cur' );
 		const bad = entry.steps.indexOf( 'bad' );
 		const aria = 'Tiến độ bài: ' + entry.label + ( current >= 0 ? `, bước ${ current + 1 } trên 3 (${ labels[ current ] })` : '' ) + ( bad >= 0 ? `, ${ labels[ bad ] } trả lại` : '' );
+		// The step whose label stays visible in the compact stepper: the current one, else the returned one, else the last done.
+		let focus = current >= 0 ? current : bad;
+		if ( focus < 0 ) {
+			focus = Math.max( 0, entry.steps.lastIndexOf( 'done' ) );
+		}
 		return el(
 			'ol',
 			{ className: 'pgds-stepper' + ( entry.tone ? ' is-' + entry.tone : '' ), 'aria-label': aria },
 			entry.steps.map( ( state, index ) => el(
 				'li',
-				{ key: index, className: state || undefined },
+				{ key: index, className: [ state, index === focus ? 'is-focus' : '' ].filter( Boolean ).join( ' ' ) || undefined },
 				el( 'span', { className: 'pgds-stepper__dot' }, 'done' === state ? icon( 'check', 12 ) : 'bad' === state ? icon( 'x', 12 ) : String( index + 1 ) ),
-				labels[ index ]
+				el( 'span', { className: 'pgds-stepper__label' }, labels[ index ] )
 			) )
 		);
 	};
@@ -133,13 +138,14 @@
 		return el(
 			Fragment,
 			null,
-			el( 'a', { className: 'pgds-btn pgds-btn-ghost pgds-btn-sm pgds-ed-back', href: config.listUrl, 'aria-label': 'Về danh sách bài' }, icon( 'back' ), 'Bài viết' ),
+			el( 'a', { className: 'pgds-btn pgds-btn-ghost pgds-btn-sm pgds-ed-back', href: config.listUrl, 'aria-label': 'Bài viết' }, icon( 'back' ), el( 'span', { className: 'pgds-ed-back__text' }, 'Bài viết' ) ),
 			el(
 				'div',
 				{ className: 'pgds-ed-crumb' },
 				el( 'span', { className: 'pgds-ed-tag' }, config.types[ surface ] || config.types.article ),
 				el( Stepper, { status } ),
-				el( 'b', { className: 'pgds-ed-status' }, label ),
+				// On narrower screens the save time is hidden and lives in this tooltip.
+				el( 'b', { className: 'pgds-ed-status', title: text }, label ),
 				el( 'span', { className: 'pgds-ed-saved', title: text }, text )
 			)
 		);
@@ -390,7 +396,8 @@
 
 	/* ---------- Header and banner mounts (outside the React tree of the editor) ---------- */
 	const mounts = {
-		crumb: { className: 'pgds-ed-head', component: Crumb, parent: () => document.querySelector( '.editor-header' ) },
+		// First in the header, so the keyboard reaches the back link before the document tools.
+		crumb: { className: 'pgds-ed-head', component: Crumb, parent: () => document.querySelector( '.editor-header' ), first: true },
 		actions: { className: 'pgds-ed-actions', component: ReviewActions, parent: () => document.querySelector( '.editor-header__settings' ) },
 		banner: { className: 'pgds-ed-banner', component: Banner, parent: () => document.querySelector( '.interface-interface-skeleton__content' ), first: true },
 	};
