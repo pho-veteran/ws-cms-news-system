@@ -172,9 +172,9 @@ try {
 		if ( isset( $expected[ $role ] ) ) {
 			$assert( $expected[ $role ] === $menu_slugs, strtoupper( $role ) . ' menu is exactly ' . implode( ', ', $expected[ $role ] ) . ' (got ' . implode( ', ', $menu_slugs ) . ')' );
 		} else {
-			$assert( array( 'pgds-newsroom', 'pgds-articles', 'edit-comments.php', 'edit.php?post_type=pgds_teaching', 'pgds-members', 'profile.php', 'index.php' ) === array_slice( $menu_slugs, 0, 7 ), 'QTV menu starts with the newsroom items, then Kỹ thuật (wp-admin) (got ' . implode( ', ', $menu_slugs ) . ')' );
-			foreach ( array( 'upload.php', 'themes.php', 'plugins.php', 'users.php', 'tools.php', 'options-general.php' ) as $native ) {
-				$assert( in_array( $native, $menu_slugs, true ), 'QTV keeps the native ' . $native . ' screen' );
+			$assert( array( 'pgds-newsroom', 'pgds-articles', 'edit-comments.php', 'edit.php?post_type=pgds_teaching', 'pgds-members', 'profile.php', 'index.php' ) === $menu_slugs, 'QTV menu is exactly the newsroom items, Tài khoản của tôi and Kỹ thuật (wp-admin) (got ' . implode( ', ', $menu_slugs ) . ')' );
+			foreach ( array( 'upload.php', 'themes.php', 'plugins.php', 'users.php', 'tools.php', 'options-general.php', 'edit.php?post_type=page' ) as $native ) {
+				$assert( ! in_array( $native, $menu_slugs, true ), 'QTV: the native ' . $native . ' screen is not a top-level item' );
 			}
 		}
 		$assert( ! in_array( 'edit.php', $menu_slugs, true ) && ! preg_grep( '/^edit\.php\?post_type=post/', $menu_slugs ), strtoupper( $role ) . ' menu has no native Posts menu or surface menus' );
@@ -204,6 +204,158 @@ try {
 	}
 	$reporter_counts = pgds_article_status_counts( $reporter );
 	$assert( 1 === $reporter_counts['draft'] && 1 === $reporter_counts['pending'] && 1 === $reporter_counts['publish'], 'PV counts only their own articles' );
+
+	/* "Kỹ thuật (wp-admin)": QTV's native screens, nested, open only on a native screen. */
+	$read_tech = static function ( $html ) {
+		$out = array(
+			'found'   => false,
+			'open'    => false,
+			'current' => false,
+			'entries' => array(),
+		);
+		if ( '' === $html ) {
+			return $out;
+		}
+		$dom      = new DOMDocument();
+		$previous = libxml_use_internal_errors( true );
+		$dom->loadHTML( '<?xml encoding="utf-8"?>' . $html );
+		libxml_clear_errors();
+		libxml_use_internal_errors( $previous );
+		$xpath = new DOMXPath( $dom );
+		$item  = $xpath->query( '//ul[@id="adminmenu"]/li[contains(concat(" ", normalize-space(@class), " "), " pgds-menu-tech ")]' )->item( 0 );
+		if ( ! $item ) {
+			return $out;
+		}
+		$class          = ' ' . $item->getAttribute( 'class' ) . ' ';
+		$out['found']   = true;
+		$out['open']    = str_contains( $class, ' pgds-tech-open ' );
+		$out['current'] = str_contains( $class, ' wp-has-current-submenu ' );
+		foreach ( $xpath->query( './ul[contains(@class,"wp-submenu")]/li[not(contains(@class,"wp-submenu-head")) and not(contains(@class,"wp-first-item"))]', $item ) as $entry ) {
+			$link             = $xpath->query( './a', $entry )->item( 0 );
+			$entry_class      = ' ' . $entry->getAttribute( 'class' ) . ' ';
+			$out['entries'][] = array(
+				'href'    => preg_replace( '#^.*/wp-admin/#', '', html_entity_decode( $link ? $link->getAttribute( 'href' ) : '' ) ),
+				'label'   => trim( $entry->textContent ),
+				'depth'   => str_contains( $entry_class, ' pgds-sub-2 ' ) ? 2 : 1,
+				'open'    => str_contains( $entry_class, ' pgds-native-open ' ),
+				'current' => str_contains( $entry_class, ' current ' ),
+			);
+		}
+		return $out;
+	};
+	$tech_of = static function ( $path ) use ( $request, $admin, $read_tech ) {
+		$response = $request( $admin, $path );
+		return $read_tech( is_wp_error( $response ) ? '' : (string) wp_remote_retrieve_body( $response ) );
+	};
+
+	$tech  = $tech_of( 'admin.php?page=pgds-newsroom' );
+	$hrefs = wp_list_pluck( $tech['entries'], 'href' );
+	$assert( $tech['found'] && ! $tech['open'] && ! $tech['current'], 'QTV on Tòa soạn: Kỹ thuật (wp-admin) is a closed item' );
+	foreach ( array( 'upload.php', 'edit.php?post_type=page', 'themes.php', 'plugins.php', 'users.php', 'tools.php', 'options-general.php' ) as $native ) {
+		$assert( in_array( $native, $hrefs, true ), 'Kỹ thuật (wp-admin) lists the native ' . $native . ' screen' );
+	}
+	if ( defined( 'THE_SEO_FRAMEWORK_VERSION' ) ) {
+		$assert( in_array( 'admin.php?page=theseoframework-settings', $hrefs, true ), 'Kỹ thuật (wp-admin) lists the SEO plugin screen' );
+	}
+	$assert( array( 1 ) === array_values( array_unique( wp_list_pluck( $tech['entries'], 'depth' ) ) ), 'closed Kỹ thuật lists only native top-level screens (no nested pages)' );
+	$assert( ! preg_grep( '/pgds-nav-count|awaiting-mod|update-plugins/', wp_list_pluck( $tech['entries'], 'label' ) ) && ! preg_grep( '/\d+\s*$/', wp_list_pluck( $tech['entries'], 'label' ) ), 'Kỹ thuật entries carry no counts' );
+
+	$tech = $tech_of( 'themes.php' );
+	$open = array_values( array_filter( $tech['entries'], static fn( $e ) => $e['open'] ) );
+	$deep = array_values( array_filter( $tech['entries'], static fn( $e ) => 2 === $e['depth'] ) );
+	$cur  = array_values( array_filter( $tech['entries'], static fn( $e ) => $e['current'] ) );
+	$assert( $tech['open'] && $tech['current'], 'QTV on themes.php: Kỹ thuật (wp-admin) is current and open' );
+	$assert( 1 === count( $open ) && 'themes.php' === $open[0]['href'], 'themes.php opens the Appearance entry (got ' . wp_json_encode( wp_list_pluck( $open, 'href' ) ) . ')' );
+	$assert( (bool) preg_grep( '/^customize\.php/', wp_list_pluck( $deep, 'href' ) ) && in_array( 'themes.php', wp_list_pluck( $deep, 'href' ), true ), 'Appearance pages (Themes, Customize) are listed one level deeper' );
+	$assert( 1 === count( $cur ) && 2 === $cur[0]['depth'] && 'themes.php' === $cur[0]['href'], 'the current entry is Appearance › Themes (got ' . wp_json_encode( $cur ) . ')' );
+	$first_deep = array_search( $deep[0] ?? null, $tech['entries'], true );
+	$open_at    = array_search( $open[0] ?? null, $tech['entries'], true );
+	$assert( false !== $first_deep && $first_deep === $open_at + 1, 'the nested pages follow their parent entry' );
+
+	$tech = $tech_of( 'upload.php' );
+	$cur  = array_values( array_filter( $tech['entries'], static fn( $e ) => $e['current'] ) );
+	$assert( $tech['open'] && 1 === count( $cur ) && 'upload.php' === $cur[0]['href'] && 2 === $cur[0]['depth'], 'QTV on upload.php: Media › Library is current' );
+	$assert( 1 === count( array_filter( $tech['entries'], static fn( $e ) => $e['open'] ) ) && 'upload.php' === array_values( array_filter( $tech['entries'], static fn( $e ) => $e['open'] ) )[0]['href'], 'only the Media entry is open on upload.php' );
+
+	$tech = $tech_of( 'index.php' );
+	$assert( $tech['current'] && ! $tech['open'], 'QTV on the native Dashboard: Kỹ thuật is current, its sub-menu stays closed' );
+
+	/* The account block sits after the scrolling list, with the language switch. */
+	$response = $request( $editor, 'admin.php?page=pgds-newsroom' );
+	$html     = is_wp_error( $response ) ? '' : (string) wp_remote_retrieve_body( $response );
+	$dom      = new DOMDocument();
+	$previous = libxml_use_internal_errors( true );
+	$dom->loadHTML( '<?xml encoding="utf-8"?>' . $html );
+	libxml_clear_errors();
+	libxml_use_internal_errors( $previous );
+	$xpath = new DOMXPath( $dom );
+	$assert( 0 === $xpath->query( '//ul[@id="adminmenu"]//*[contains(concat(" ", normalize-space(@class), " "), " pgds-me ")]' )->length, 'the account block is not inside the scrolling menu list' );
+	$assert( 1 === $xpath->query( '//div[@id="adminmenuwrap"]/ul[@id="adminmenu"]/following-sibling::div[contains(concat(" ", normalize-space(@class), " "), " pgds-me ")]' )->length, 'the account block follows #adminmenu inside #adminmenuwrap' );
+	$assert( 0 === $xpath->query( '//div[@id="adminmenuwrap"]//form[contains(@class,"pgds-locale")]' )->length && 0 === $xpath->query( '//*[contains(concat(" ", normalize-space(@class), " "), " pgds-bell ")]' )->length, 'the sidebar holds no language switch and the topbar no bell' );
+	$form = $xpath->query( '//header[contains(@class,"pgds-topbar")]/form[contains(@class,"pgds-locale")]' )->item( 0 );
+	$assert( $form && str_contains( $form->getAttribute( 'action' ), 'admin-post.php' ) && 1 === $xpath->query( './/input[@name="action"][@value="pgds_set_locale"]', $form )->length && 1 === $xpath->query( './/input[@name="_wpnonce"]', $form )->length, 'the topbar holds the language form (admin-post, action, nonce)' );
+	$buttons = $form ? $xpath->query( './/button[@name="pgds_locale"]', $form ) : array();
+	$values  = array();
+	foreach ( $buttons as $button ) {
+		$values[ $button->getAttribute( 'value' ) ] = trim( $button->textContent ) . '/' . $button->getAttribute( 'aria-label' ) . '/' . $button->getAttribute( 'aria-pressed' );
+	}
+	$assert( array( '' => 'VI/Tiếng Việt/true', 'en_US' => 'EN/English/false' ) === $values, 'switch: VI (Tiếng Việt, site default, pressed) and EN (English) (got ' . wp_json_encode( $values ) . ')' );
+
+	/* Language switch handler: nonce, user meta, redirect. */
+	$locale_user = $create_user( 'pgds_reporter' );
+	wp_set_current_user( $locale_user );
+	$nonce = wp_create_nonce( 'pgds_set_locale' );
+	$back  = admin_url( 'themes.php?foo=1' );
+	$bad   = pgds_shell_apply_locale_request( array( '_wpnonce' => 'nope', 'pgds_locale' => 'en_US', 'redirect_to' => $back ), $locale_user );
+	$assert( is_wp_error( $bad ) && 403 === ( $bad->get_error_data()['status'] ?? 0 ) && '' === get_user_meta( $locale_user, 'locale', true ), 'a bad nonce is refused (403) and the locale is unchanged' );
+	$done = pgds_shell_apply_locale_request( array( '_wpnonce' => $nonce, 'pgds_locale' => 'en_US', 'redirect_to' => $back ), $locale_user );
+	$assert( $back === $done && 'en_US' === get_user_meta( $locale_user, 'locale', true ), 'English sets the user locale to en_US and returns to the same screen' );
+	$assert( 'en_US' === get_user_locale( $locale_user ), 'WordPress reads en_US as that user\'s locale' );
+	$done = pgds_shell_apply_locale_request( array( '_wpnonce' => $nonce, 'pgds_locale' => '', 'redirect_to' => '/wp-admin/upload.php' ), $locale_user );
+	$assert( '/wp-admin/upload.php' === $done && '' === get_user_meta( $locale_user, 'locale', true ), 'Tiếng Việt resets the user locale to the site default' );
+	$odd = pgds_shell_apply_locale_request( array( '_wpnonce' => $nonce, 'pgds_locale' => 'fr_FR' ), $locale_user );
+	$assert( is_wp_error( $odd ) && 400 === ( $odd->get_error_data()['status'] ?? 0 ), 'only "" and en_US are accepted' );
+	$away = pgds_shell_apply_locale_request( array( '_wpnonce' => $nonce, 'pgds_locale' => '', 'redirect_to' => 'https://evil.example/x' ), $locale_user );
+	$assert( admin_url( 'admin.php?page=pgds-newsroom' ) === $away, 'a foreign redirect falls back to Tòa soạn' );
+	$assert( has_action( 'admin_post_pgds_set_locale', 'pgds_handle_set_locale' ) && ! has_action( 'admin_post_nopriv_pgds_set_locale' ), 'the handler is registered for logged-in users only' );
+	wp_set_current_user( $original_user );
+
+	// Over HTTP: a session-bound nonce switches and redirects; a missing nonce answers 403.
+	$expire    = time() + HOUR_IN_SECONDS;
+	$token     = WP_Session_Tokens::get_instance( $locale_user )->create( $expire );
+	$logged_in = wp_generate_auth_cookie( $locale_user, $expire, 'logged_in', $token );
+	$cookie    = AUTH_COOKIE . '=' . rawurlencode( wp_generate_auth_cookie( $locale_user, $expire, 'auth', $token ) ) . '; ' . LOGGED_IN_COOKIE . '=' . rawurlencode( $logged_in );
+	$saved     = $_COOKIE[ LOGGED_IN_COOKIE ] ?? null;
+	$_COOKIE[ LOGGED_IN_COOKIE ] = $logged_in;
+	wp_set_current_user( $locale_user );
+	$http_nonce = wp_create_nonce( 'pgds_set_locale' );
+	wp_set_current_user( $original_user );
+	if ( null === $saved ) {
+		unset( $_COOKIE[ LOGGED_IN_COOKIE ] );
+	} else {
+		$_COOKIE[ LOGGED_IN_COOKIE ] = $saved;
+	}
+	$post = static function ( array $body ) use ( $origin, $host, $cookie ) {
+		return wp_remote_post(
+			$origin . '/wp-admin/admin-post.php',
+			array(
+				'headers'     => array(
+					'Host'   => $host,
+					'Cookie' => $cookie,
+				),
+				'body'        => $body,
+				'redirection' => 0,
+				'timeout'     => 30,
+			)
+		);
+	};
+	$response = $post( array( 'action' => 'pgds_set_locale', 'pgds_locale' => 'en_US', 'redirect_to' => '/wp-admin/admin.php?page=pgds-articles' ) );
+	$assert( 403 === (int) wp_remote_retrieve_response_code( $response ) && '' === get_user_meta( $locale_user, 'locale', true ), 'HTTP: no nonce → 403, locale unchanged' );
+	$response = $post( array( 'action' => 'pgds_set_locale', '_wpnonce' => $http_nonce, 'pgds_locale' => 'en_US', 'redirect_to' => '/wp-admin/admin.php?page=pgds-articles' ) );
+	wp_cache_delete( $locale_user, 'user_meta' );
+	$location = (string) wp_remote_retrieve_header( $response, 'location' );
+	$assert( 302 === (int) wp_remote_retrieve_response_code( $response ) && str_ends_with( $location, '/wp-admin/admin.php?page=pgds-articles' ) && 'en_US' === get_user_meta( $locale_user, 'locale', true ), 'HTTP: valid nonce → 302 back to the same screen, locale en_US (got ' . wp_remote_retrieve_response_code( $response ) . ' ' . $location . ')' );
+	WP_Session_Tokens::get_instance( $locale_user )->destroy_all();
 
 	/* Route decisions. */
 	$cases = array(
@@ -288,7 +440,7 @@ try {
 	$response = $request( $reporter, 'admin.php?page=pgds-newsroom' );
 	$html     = is_wp_error( $response ) ? '' : wp_remote_retrieve_body( $response );
 	$assert( str_contains( $html, 'class="pgds-topbar"' ) && str_contains( $html, 'aria-controls="adminmenuwrap"' ) && str_contains( $html, 'aria-expanded="false"' ), 'the topbar renders with a drawer button carrying aria-controls and aria-expanded' );
-	$assert( str_contains( $html, 'pgds-bell' ) && str_contains( $html, 'Viết bài' ), 'the topbar has the bell link and the "Viết bài" button' );
+	$assert( str_contains( $html, 'class="pgds-locale"' ) && ! str_contains( $html, 'pgds-bell' ) && str_contains( $html, 'Viết bài' ), 'the topbar has the VI / EN switch (no bell) and the "Viết bài" button' );
 	$assert( ! str_contains( $html, 'update-nag' ), 'PV sees no update nag' );
 } catch ( Throwable $exception ) {
 	$assert( false, $exception->getMessage() );
