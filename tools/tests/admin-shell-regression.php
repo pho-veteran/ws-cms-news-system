@@ -242,6 +242,23 @@ try {
 		$assert( $ok, sprintf( 'route %s %s?%s → %s', strtoupper( $role ), $file, http_build_query( $query ), $want ) );
 	}
 
+	/* Classic-editor saves POST to post.php with the ID in the body (post_ID), not in the URL. */
+	$teaching = wp_insert_post(
+		array(
+			'post_type'   => 'pgds_teaching',
+			'post_title'  => 'PGDS shell teaching',
+			'post_status' => 'draft',
+		)
+	);
+	$posts[]  = $teaching;
+	$saved    = pgds_admin_route_query( 'post.php', array(), array( 'post_ID' => (string) $teaching, 'action' => 'editpost' ) );
+	$assert( (int) ( $saved['post'] ?? 0 ) === (int) $teaching, 'a classic post.php save routes on the post_ID from the form body' );
+	$assert( 'allow' === pgds_admin_route_decision( 'post.php', $saved, 'btv' )[0], 'BTV may save a Lời Phật dạy through the classic post.php form' );
+	$assert( 'deny' === pgds_admin_route_decision( 'post.php', $saved, 'pv' )[0], 'PV still may not save a Lời Phật dạy through post.php' );
+	$kept = pgds_admin_route_query( 'post.php', array( 'post' => '5' ), array( 'post_ID' => '9' ) );
+	$assert( '5' === (string) $kept['post'], 'the post ID in the URL wins over the form body' );
+	$assert( array() === pgds_admin_route_query( 'edit.php', array(), array( 'post_ID' => '9' ) ), 'other screens ignore the form body' );
+
 	/* Over HTTP with real auth cookies: blocked URLs answer 403 or redirect. */
 	foreach ( array(
 		array( $reporter, 'upload.php', 403, '' ),
