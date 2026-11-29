@@ -9,7 +9,7 @@ screenshots) lives outside the repo in
 
 | Item | Value |
 | --- | --- |
-| Code | branch `feat/cms-6-guide`, from `origin/dev` at `88b3fdb` (PR #79), plus the two fixes in section 6 |
+| Code | branch `feat/cms-6-guide`, from `origin/dev` at `88b3fdb` (PR #79), plus the two fixes in section 6 (`cb6bc70`, `3c7500a`) |
 | Stack | `infra/local` Docker Compose, project `pgdsacc`, http://localhost:8086 (port override file), fresh volumes |
 | WordPress / PHP / DB | WordPress 7.1.5, PHP 8.3.37, MariaDB 10.11.20 |
 | Locale / time zone | `en_US` (native WordPress buttons read *Submit for Review*, *Schedule*, *Publish*), Asia/Ho_Chi_Minh |
