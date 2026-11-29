@@ -19,6 +19,61 @@ if ( ! defined( 'ABSPATH' ) ) {
 const PGDS_NOTIFICATION_DAYS = 30;
 
 /**
+ * Record when an article was scheduled or submitted, so notifications keep a stable time.
+ *
+ * `post_modified` moves on every save, which made read notifications unread again. These GMT
+ * stamps change only on the transition itself: `_pgds_scheduled_at` when an article becomes
+ * scheduled, `_pgds_submitted_at` every time it is sent for review.
+ *
+ * @param string  $new_status New native status.
+ * @param string  $old_status Previous native status.
+ * @param WP_Post $post       Post.
+ */
+function pgds_newsroom_record_event_times( $new_status, $old_status, $post ) {
+	if ( ! $post instanceof WP_Post || 'post' !== $post->post_type || wp_is_post_revision( $post ) || wp_is_post_autosave( $post ) ) {
+		return;
+	}
+	$now = gmdate( 'Y-m-d H:i:s' );
+	if ( $new_status === $old_status ) {
+		// A reporter editing an approved article sends it back for review (pgds_workflow_transition()
+		// clears the approval right after this, at priority 10): that is a new submission.
+		if ( 'pending' === $new_status && get_current_user_id() && ! current_user_can( 'pgds_review_posts' ) && (int) get_post_meta( $post->ID, '_pgds_approved_by', true ) > 0 ) {
+			update_post_meta( $post->ID, '_pgds_submitted_at', $now );
+		}
+		return;
+	}
+	if ( 'future' === $new_status ) {
+		update_post_meta( $post->ID, '_pgds_scheduled_at', $now );
+	} elseif ( 'pending' === $new_status ) {
+		update_post_meta( $post->ID, '_pgds_submitted_at', $now );
+	}
+}
+add_action( 'transition_post_status', 'pgds_newsroom_record_event_times', 5, 3 );
+
+/**
+ * Time of a recorded workflow event (GMT meta).
+ *
+ * Articles saved before the stamps existed fall back to their last change, written back once: an
+ * article inserted straight into "future" carries its publication date as post_modified, so the
+ * clamped value would otherwise follow the clock and resurface as unread on every load.
+ *
+ * @param WP_Post $post Post.
+ * @param string  $key  Meta key holding a GMT "Y-m-d H:i:s" value.
+ * @return int Unix time.
+ */
+function pgds_newsroom_event_time( WP_Post $post, $key ) {
+	$time = pgds_admin_gmt_timestamp( (string) get_post_meta( $post->ID, $key, true ) );
+	if ( ! $time || $time > time() ) {
+		$time = pgds_newsroom_modified_time( $post );
+		if ( $time > 0 ) {
+			update_post_meta( $post->ID, $key, gmdate( 'Y-m-d H:i:s', $time ) );
+		}
+	}
+
+	return $time;
+}
+
+/**
  * Unix time of a GMT "Y-m-d H:i:s" value.
  *
  * @param string $gmt GMT date.
@@ -45,7 +100,9 @@ function pgds_newsroom_modified_time( WP_Post $post ) {
 }
 
 /**
- * Link to an article's editor (or plain text when the user cannot edit it).
+ * Link to an article: its editor, or its public page when the user cannot edit it. A reporter
+ * cannot open their own scheduled article (WordPress needs edit rights to show a protected
+ * status), so that title stays plain text in the same weight.
  *
  * @param WP_Post $post Post.
  * @return string
@@ -54,8 +111,11 @@ function pgds_newsroom_post_link( WP_Post $post ) {
 	$title = get_the_title( $post );
 	$title = '' !== $title ? $title : '(Chưa có tít)';
 	$link  = current_user_can( 'edit_post', $post->ID ) ? get_edit_post_link( $post->ID, 'raw' ) : '';
+	if ( ! $link && 'publish' === $post->post_status ) {
+		$link = get_permalink( $post );
+	}
 
-	return $link ? sprintf( '<a href="%1$s">%2$s</a>', esc_url( $link ), esc_html( $title ) ) : esc_html( $title );
+	return $link ? sprintf( '<a href="%1$s">%2$s</a>', esc_url( $link ), esc_html( $title ) ) : sprintf( '<strong class="pgds-plain-title">%s</strong>', esc_html( $title ) );
 }
 
 /**
@@ -93,14 +153,14 @@ function pgds_newsroom_reason_note( $post_id, $prefix ) {
 function pgds_newsroom_notifications( $user_id ) {
 	static $memo = array();
 
-	$user_id = (int) $user_id;
-	if ( isset( $memo[ $user_id ] ) ) {
-		return $memo[ $user_id ];
-	}
+	$user_id   = (int) $user_id;
 	$cache_key = 'pgds_notifications:' . $user_id . ':' . wp_cache_get_last_changed( 'posts' ) . ':' . wp_cache_get_last_changed( 'comment' );
-	$cached    = wp_cache_get( $cache_key, 'pgds' );
+	if ( isset( $memo[ $cache_key ] ) ) {
+		return $memo[ $cache_key ];
+	}
+	$cached = wp_cache_get( $cache_key, 'pgds' );
 	if ( is_array( $cached ) ) {
-		$memo[ $user_id ] = $cached;
+		$memo[ $cache_key ] = $cached;
 		return $cached;
 	}
 
@@ -146,8 +206,8 @@ function pgds_newsroom_notifications( $user_id ) {
 					'returned-' . $post->ID,
 					$note ? pgds_admin_gmt_timestamp( $note->comment_date_gmt ) : pgds_newsroom_modified_time( $post ),
 					'bad',
-					'undo',
-					$name( get_post_meta( $post->ID, '_pgds_returned_by', true ) ) . ' trả bài ' . $link . ': ' . esc_html( (string) get_post_meta( $post->ID, '_pgds_return_note', true ) )
+					'message',
+					$name( get_post_meta( $post->ID, '_pgds_returned_by', true ) ) . ' đã trả bài ' . $link . ' kèm ghi chú.'
 				);
 				break;
 			case 'unpublished':
@@ -157,7 +217,7 @@ function pgds_newsroom_notifications( $user_id ) {
 					$note ? pgds_admin_gmt_timestamp( $note->comment_date_gmt ) : pgds_newsroom_modified_time( $post ),
 					'bad',
 					'x',
-					$name( get_post_meta( $post->ID, '_pgds_unpublished_by', true ) ) . ' gỡ bài ' . $link . ' khỏi trang: ' . esc_html( (string) get_post_meta( $post->ID, '_pgds_unpublished_note', true ) )
+					$name( get_post_meta( $post->ID, '_pgds_unpublished_by', true ) ) . ' đã gỡ bài ' . $link . ' khỏi trang kèm ghi chú.'
 				);
 				break;
 			case 'ready':
@@ -172,14 +232,14 @@ function pgds_newsroom_notifications( $user_id ) {
 			case 'future':
 				$add(
 					'future-' . $post->ID,
-					pgds_newsroom_modified_time( $post ),
+					pgds_newsroom_event_time( $post, '_pgds_scheduled_at' ),
 					'ok',
 					'clock',
-					$link . ' được hẹn đăng lúc ' . esc_html( pgds_admin_time( pgds_admin_local_timestamp( $post->post_date ) ) ) . '.'
+					'Bài ' . $link . ' được hẹn đăng lúc ' . esc_html( pgds_admin_time( pgds_admin_local_timestamp( $post->post_date ) ) ) . '.'
 				);
 				break;
 			case 'publish':
-				$add( 'published-' . $post->ID, pgds_admin_local_timestamp( $post->post_date ), 'ok', 'check', $link . ' đã được xuất bản.' );
+				$add( 'published-' . $post->ID, pgds_admin_gmt_timestamp( $post->post_date_gmt ), 'ok', 'globe', 'Bài ' . $link . ' đã được xuất bản.' );
 				break;
 		}
 	}
@@ -208,11 +268,11 @@ function pgds_newsroom_notifications( $user_id ) {
 			}
 			$add(
 				'submitted-' . $post->ID,
-				pgds_newsroom_modified_time( $post ),
+				pgds_newsroom_event_time( $post, '_pgds_submitted_at' ),
 				'',
 				'send',
 				$assignee
-					? $name( $post->post_author, '—' ) . ' gửi bài ' . pgds_newsroom_post_link( $post ) . ' cho bạn.'
+					? $name( $post->post_author, '—' ) . ' gửi cho bạn ' . pgds_newsroom_post_link( $post ) . '.'
 					: $name( $post->post_author, '—' ) . ' gửi duyệt ' . pgds_newsroom_post_link( $post ) . ' (Ban biên tập).'
 			);
 		}
@@ -236,7 +296,7 @@ function pgds_newsroom_notifications( $user_id ) {
 				pgds_admin_gmt_timestamp( (string) get_post_meta( $post->ID, '_pgds_approved_at', true ) ),
 				'',
 				'check',
-				$name( get_post_meta( $post->ID, '_pgds_approved_by', true ) ) . ' đã duyệt ' . pgds_newsroom_post_link( $post ) . ', chờ bạn xuất bản' . ( $proposed ? esc_html( ' (đề xuất đăng ' . pgds_admin_time( $proposed ) . ')' ) : '' ) . '.'
+				$name( get_post_meta( $post->ID, '_pgds_approved_by', true ) ) . ' đã duyệt ' . pgds_newsroom_post_link( $post ) . ( $proposed ? esc_html( ', đề xuất đăng ' . pgds_admin_time( $proposed ) ) : '' ) . '.'
 			);
 		}
 	}
@@ -292,7 +352,7 @@ function pgds_newsroom_notifications( $user_id ) {
 	$items = array_slice( $items, 0, 30 );
 
 	wp_cache_set( $cache_key, $items, 'pgds', MINUTE_IN_SECONDS );
-	$memo[ $user_id ] = $items;
+	$memo[ $cache_key ] = $items;
 
 	return $items;
 }
@@ -357,8 +417,7 @@ function pgds_newsroom_queue( $status, $user_id, $limit = 5, array $extra = arra
 			'post_type'           => 'post',
 			'posts_per_page'      => $limit,
 			'ignore_sticky_posts' => true,
-			'orderby'             => 'future' === $status ? 'date' : 'modified',
-			'order'               => 'future' === $status ? 'ASC' : 'DESC',
+			'orderby'             => 'future' === $status ? array( 'date' => 'ASC', 'ID' => 'ASC' ) : array( 'modified' => 'DESC', 'ID' => 'DESC' ),
 		)
 	);
 	if ( ! user_can( $user_id, 'edit_others_posts' ) ) {
@@ -454,29 +513,33 @@ function pgds_newsroom_cards( $role, $user_id ) {
 		);
 		$mine      = pgds_newsroom_queue( 'pending', $user_id, 5, array( 'meta_query' => $mine_meta ) );
 		$all       = pgds_newsroom_queue( 'pending', $user_id );
-		$others    = new WP_Query(
-			array_merge(
-				pgds_article_status_query_args( 'pending' ),
-				array(
-					'post_type'      => 'post',
-					'posts_per_page' => 5,
-					'orderby'        => 'modified',
-					'order'          => 'DESC',
-				)
-			)
-		);
-		$other_posts = array_values(
-			array_filter(
-				$others->posts,
-				static function ( $post ) use ( $user_id ) {
-					return (int) get_post_meta( $post->ID, '_pgds_assignee', true ) !== (int) $user_id;
-				}
+		// The whole desk's queue: pending articles not addressed to this editor (unaddressed or sent to a colleague).
+		$others    = pgds_newsroom_queue(
+			'pending',
+			$user_id,
+			5,
+			array(
+				'meta_query' => array(
+					array(
+						'relation' => 'OR',
+						array(
+							'key'     => '_pgds_assignee',
+							'compare' => 'NOT EXISTS',
+						),
+						array(
+							'key'     => '_pgds_assignee',
+							'value'   => (int) $user_id,
+							'compare' => '!=',
+							'type'    => 'NUMERIC',
+						),
+					),
+				),
 			)
 		);
 		$ready     = pgds_newsroom_queue( 'ready', $user_id );
 		$intro     = sprintf( '%1$d bài đang chờ duyệt, %2$d bài gửi cho bạn.', $all->found_posts, $mine->found_posts );
 		$cards     = pgds_render_newsroom_queue( 'Gửi cho bạn', (int) $mine->found_posts, $mine->posts, array( 'href' => pgds_articles_url( 'pending', array( 'mine' => 1 ) ), 'label' => 'Mở danh sách' ) )
-			. pgds_render_newsroom_queue( 'Chờ duyệt, cả ban', max( 0, (int) $all->found_posts - (int) $mine->found_posts ), $other_posts, array( 'href' => pgds_articles_url( 'pending' ), 'label' => 'Tất cả bài chờ duyệt' ) )
+			. pgds_render_newsroom_queue( 'Chờ duyệt, cả ban', (int) $others->found_posts, $others->posts, array( 'href' => pgds_articles_url( 'pending' ), 'label' => 'Tất cả bài chờ duyệt' ) )
 			. pgds_render_newsroom_queue( 'Đã duyệt, chờ QTV', (int) $ready->found_posts, $ready->posts, array( 'href' => pgds_articles_url( 'ready' ), 'label' => 'Xem' ), true );
 	} else {
 		$ready       = pgds_newsroom_queue( 'ready', $user_id );
@@ -599,13 +662,12 @@ function pgds_render_newsroom_page() {
 		<section class="pgds-panel-card" aria-labelledby="pgds-notif-h">
 			<header>
 				<h2 id="pgds-notif-h">Thông báo <span><?php echo esc_html( sprintf( '%d chưa đọc', $unread ) ); ?></span></h2>
-				<?php if ( $unread ) : ?>
-					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-						<input type="hidden" name="action" value="pgds_notifications_read">
-						<?php wp_nonce_field( 'pgds_notifications_read' ); ?>
-						<button type="submit" class="pgds-btn pgds-btn-sm pgds-btn-ghost">Đánh dấu đã đọc</button>
-					</form>
-				<?php endif; ?>
+				<?php // Always offered, as in the mockup; with nothing unread it only moves the read mark forward. ?>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<input type="hidden" name="action" value="pgds_notifications_read">
+					<?php wp_nonce_field( 'pgds_notifications_read' ); ?>
+					<button type="submit" class="pgds-btn pgds-btn-sm pgds-btn-ghost">Đánh dấu đã đọc</button>
+				</form>
 			</header>
 			<?php if ( $notes ) : ?>
 				<ul class="pgds-notifs">

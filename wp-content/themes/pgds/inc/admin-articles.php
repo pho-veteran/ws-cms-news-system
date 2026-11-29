@@ -55,16 +55,27 @@ function pgds_register_assignee_meta() {
 add_action( 'init', 'pgds_register_assignee_meta' );
 
 /**
- * Editors a reporter can address an article to.
+ * Editors a reporter can address an article to: the same users pgds_sanitize_assignee() keeps.
+ * `pgds_review_posts` is granted at runtime to the editor role (editorial-roles.php), so the
+ * query selects editors and the filter drops any who are also administrators.
  *
  * @return WP_User[]
  */
 function pgds_assignable_reviewers() {
-	return get_users(
+	$users = get_users(
 		array(
 			'role'    => 'editor',
 			'orderby' => 'display_name',
 			'order'   => 'ASC',
+		)
+	);
+
+	return array_values(
+		array_filter(
+			$users,
+			static function ( $user ) {
+				return 0 !== pgds_sanitize_assignee( $user->ID );
+			}
 		)
 	);
 }
@@ -134,6 +145,7 @@ function pgds_admin_icon( $name, $size = 16 ) {
 		'message'  => '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
 		'user'     => '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
 		'undo'     => '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+		'globe'    => '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
 	);
 
 	return sprintf(
@@ -326,7 +338,29 @@ function pgds_render_article_seo_bar( $post_id ) {
 		);
 	}
 
-	return '' === $html ? '' : '<div class="pgds-seo">' . wp_kses_post( $html ) . '</div>';
+	if ( '' === $html ) {
+		return '';
+	}
+
+	// Drawn like the mockup's bar: one image for assistive tech (the cell titles stay as hover text), and
+	// no tab stop per cell (TSF's own tooltip script is not loaded on this screen).
+	$titles = preg_match_all( '/\btitle="([^"]*)"/', $html, $match ) ? array_map( 'html_entity_decode', $match[1] ) : array();
+	$html   = wp_kses(
+		$html,
+		array(
+			'div'  => array( 'class' => true ),
+			'span' => array(
+				'class' => true,
+				'title' => true,
+			),
+		)
+	);
+
+	return sprintf(
+		'<div class="pgds-seo" role="img" aria-label="%1$s">%2$s</div>',
+		esc_attr( 'Đánh giá SEO' . ( $titles ? ': ' . implode( '; ', $titles ) : '' ) ),
+		$html // Filtered by wp_kses above.
+	);
 }
 
 /**
@@ -554,8 +588,8 @@ function pgds_article_list_query_args( $status, array $filters, $role, $user_id 
 			'posts_per_page'      => 20,
 			'paged'               => $filters['paged'],
 			'ignore_sticky_posts' => true,
-			'orderby'             => 'future' === $status && '' === $filters['s'] ? 'date' : 'modified',
-			'order'               => 'future' === $status && '' === $filters['s'] ? 'ASC' : 'DESC',
+			// ID breaks ties so pages never repeat or skip rows saved in the same second.
+			'orderby'             => 'future' === $status && '' === $filters['s'] ? array( 'date' => 'ASC', 'ID' => 'ASC' ) : array( 'modified' => 'DESC', 'ID' => 'DESC' ),
 		)
 	);
 

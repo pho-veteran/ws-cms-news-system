@@ -16,10 +16,15 @@
 	--pgds-control-h-sm: 32px;
 }
 
+/* The mockup thins every scrollbar on its pages (app.css `*`). */
+* { scrollbar-width: thin; scrollbar-color: var(--pgds-n-300) transparent; }
+
+/* Link colours, page titles, selects and checkboxes come from the shell (shell.css); only page parts live here. */
 .pgds-page { color: var(--pgds-n-900); font-size: var(--pgds-fs-md); line-height: 1.43; }
-.pgds-page a { color: var(--pgds-n-900); text-underline-offset: 3px; }
 .pgds-page p { font-size: var(--pgds-fs-md); }
-.pgds-page h1, .pgds-page h2 { color: var(--pgds-n-900); }
+.pgds-page h2 { color: var(--pgds-n-900); }
+/* Buttons drawn on <a> keep their 36/32px height including the border, like <button>. */
+.pgds-page .pgds-btn { box-sizing: border-box; }
 
 /* ---------- Page head ---------- */
 .pgds-page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--pgds-sp-4); margin-bottom: var(--pgds-sp-6); flex-wrap: wrap; }
@@ -41,16 +46,18 @@
 .pgds-flag { display: inline-flex; align-items: center; gap: 4px; color: var(--pgds-n-800); font-weight: 600; white-space: nowrap; }
 .pgds-flag .pgds-i { color: var(--pgds-n-500); }
 
-/* SEO bar of The SEO Framework, drawn like the mockup's TG/DG/I/F/A/R bar. */
-.pgds-seo { align-self: flex-start; }
-.pgds-seo .tsf-seo-bar { display: inline-flex; }
-.pgds-seo .tsf-seo-bar-inner-wrap { display: inline-flex; border-radius: var(--pgds-r-sm); overflow: hidden; font-size: 11px; font-weight: 700; line-height: 1.43; }
-.pgds-seo .tsf-seo-bar-section-wrap { display: inline-flex; }
-.pgds-seo .tsf-seo-bar-item { display: inline-block; padding: 2px 5px; color: var(--pgds-n-800); background: var(--pgds-n-300); }
-.pgds-seo .tsf-seo-bar-good { background: var(--pgds-success-700); color: var(--pgds-n-0); }
-.pgds-seo .tsf-seo-bar-okay { background: var(--pgds-warning-200); color: var(--pgds-n-900); }
-.pgds-seo .tsf-seo-bar-bad { background: var(--pgds-destructive); color: var(--pgds-n-0); }
-.pgds-seo .tsf-seo-bar-unknown { background: var(--pgds-n-300); color: var(--pgds-n-800); }
+/* SEO bar of The SEO Framework, drawn like the mockup's TG/DG/I/F/A/R bar: .pgds-seo is the bar and
+   TSF's wrappers step aside so each cell is a direct flex item, as the mockup's spans are. */
+.pgds-seo { align-self: flex-start; display: inline-flex; border-radius: var(--pgds-r-sm); overflow: hidden; font-size: 11px; font-weight: 700; }
+.pgds-seo .tsf-seo-bar,
+.pgds-seo .tsf-seo-bar-inner-wrap,
+.pgds-seo .tsf-seo-bar-section-wrap { display: contents; }
+/* TSF's own stylesheet (13px, 1px border, text shadow) loads on admin screens; the cells keep the mockup look. */
+.pgds-page .pgds-seo .tsf-seo-bar-item { display: block; margin: 0; padding: 2px 5px; border: 0; border-radius: 0; font-size: 11px; font-weight: 700; line-height: inherit; text-align: center; text-shadow: none; color: var(--pgds-n-800); background: var(--pgds-n-300); cursor: default; }
+.pgds-page .pgds-seo .tsf-seo-bar-good { background: var(--pgds-success-700); color: var(--pgds-n-0); }
+.pgds-page .pgds-seo .tsf-seo-bar-okay { background: var(--pgds-warning-200); color: var(--pgds-n-900); }
+.pgds-page .pgds-seo .tsf-seo-bar-bad { background: var(--pgds-destructive); color: var(--pgds-n-0); }
+.pgds-page .pgds-seo .tsf-seo-bar-unknown { background: var(--pgds-n-300); color: var(--pgds-n-800); }
 
 /* ---------- Progress: three editorial steps, always with words ---------- */
 .pgds-prog { display: grid; gap: 6px; min-width: 0; }
@@ -74,8 +81,8 @@
 
 /* ---------- Filters ---------- */
 .pgds-filters { display: flex; flex-wrap: wrap; gap: var(--pgds-sp-2); margin: 0 0 var(--pgds-sp-4); align-items: center; }
-.pgds-filters input[type="search"],
-.pgds-filters select {
+/* The search field keeps its own look; selects take the shell's control style (native chevron, 10px sides). */
+.pgds-filters input[type="search"] {
 	height: var(--pgds-control-h);
 	min-height: var(--pgds-control-h);
 	margin: 0;
@@ -89,14 +96,12 @@
 	box-shadow: none;
 	box-sizing: border-box;
 }
-.pgds-filters select { padding-right: 28px; }
 .pgds-filters input[type="search"] { flex: 1 1 320px; min-width: 260px; }
-.pgds-filters select { flex: 0 0 auto; width: auto; min-width: 170px; max-width: none; }
-.pgds-filters input[type="search"]:focus,
-.pgds-filters select:focus { border-color: var(--pgds-n-300); box-shadow: var(--pgds-focus-ring); outline: none; }
+.pgds-filters select { flex: 0 0 auto; width: auto; min-width: 170px; max-width: none; margin: 0; }
+.pgds-filters input[type="search"]:focus { border-color: var(--pgds-n-300); box-shadow: none; outline: none; }
+.pgds-filters input[type="search"]:focus-visible { box-shadow: var(--pgds-focus-ring); }
 .pgds-chip-check { display: inline-flex; align-items: center; gap: 8px; height: var(--pgds-control-h); padding: 0 12px; border-radius: var(--pgds-r-md); border: 1px solid var(--pgds-n-300); background: var(--pgds-n-0); cursor: pointer; white-space: nowrap; box-sizing: border-box; }
-.pgds-chip-check input[type="checkbox"] { width: 16px; height: 16px; min-width: 16px; margin: 0; accent-color: var(--pgds-n-900); }
-.pgds-chip-check input[type="checkbox"]:checked::before { content: none; }
+.pgds-chip-check input[type="checkbox"] { width: 16px; height: 16px; min-width: 16px; margin: 0; color: var(--pgds-n-900); accent-color: var(--pgds-n-900); }
 .pgds-m-tools { display: none; }
 .pgds-result-note { color: var(--pgds-n-500); margin: 0 0 var(--pgds-sp-3); }
 
@@ -120,7 +125,7 @@
 .pgds-row-actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
 .pgds-callout { grid-column: 2 / -1; padding: 8px 12px; border-radius: var(--pgds-r-md); font-size: var(--pgds-fs-sm); }
 .pgds-callout--danger { background: var(--pgds-destructive-50); border: 1px solid var(--pgds-destructive-200); color: var(--pgds-destructive-700); }
-.pgds-callout b { color: var(--pgds-destructive-700); }
+.pgds-callout b { color: var(--pgds-destructive-700); font-weight: 700; }
 .pgds-empty { padding: 56px var(--pgds-sp-6); text-align: center; color: var(--pgds-n-500); }
 .pgds-empty strong { display: block; color: var(--pgds-n-900); font-size: var(--pgds-fs-lg); margin-bottom: 4px; }
 .pgds-list-foot { display: flex; justify-content: space-between; gap: var(--pgds-sp-3); padding: 10px var(--pgds-sp-5); font-size: var(--pgds-fs-sm); color: var(--pgds-n-500); border-top: 1px solid var(--pgds-n-200); }
@@ -143,6 +148,7 @@
 .pgds-mini li:first-child { border-top: 0; padding-top: 0; }
 .pgds-page .pgds-mini a { color: var(--pgds-n-900); text-decoration: none; font-weight: 600; }
 .pgds-page .pgds-mini a:hover { text-decoration: underline; }
+.pgds-mini .pgds-plain-title { font-weight: 600; }
 .pgds-mini .pgds-callout { grid-column: auto; background: none; border: 0; padding: 0; color: var(--pgds-destructive-700); }
 .pgds-page .pgds-card-more { margin-top: auto; font-size: var(--pgds-fs-sm); font-weight: 600; }
 .pgds-dash-lower { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--pgds-sp-4); margin-top: var(--pgds-sp-4); align-items: start; }
@@ -159,8 +165,13 @@
 .pgds-notif.is-bad .pgds-notif__ic { background: var(--pgds-destructive-50); color: var(--pgds-destructive-700); }
 .pgds-notif.is-ok .pgds-notif__ic { background: var(--pgds-success-50); color: var(--pgds-success-700); }
 .pgds-notif__text { line-height: 1.45; }
+/* WordPress sets <b> and <strong> to 600 in the admin; names in a notification stay bold (700) as in the mockup. */
+.pgds-notif__text b { font-weight: 700; }
 .pgds-page .pgds-notif__text a { font-weight: 600; text-decoration: none; }
 .pgds-page .pgds-notif__text a:hover { text-decoration: underline; }
+/* A title the user cannot open (a reporter's scheduled article) keeps the link's weight. */
+.pgds-notif__text .pgds-plain-title { font-weight: 600; }
+.pgds-upcoming .pgds-plain-title { font-weight: 500; }
 .pgds-notif__time { display: block; color: var(--pgds-n-500); font-size: var(--pgds-fs-sm); margin-top: 2px; }
 .pgds-notif__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--pgds-destructive); margin-top: 8px; }
 .pgds-notif.is-read .pgds-notif__dot { visibility: hidden; }

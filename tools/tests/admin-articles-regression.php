@@ -4,9 +4,11 @@
  * service (PGDS_PREVIEW_ORIGIN_URL): wp eval-file tools/tests/admin-articles-regression.php
  *
  * Builds one article per display status, then checks that every list count equals its rows (query
- * and rendered page), that a reporter sees only their own articles, the filters, the row parts,
- * the newsroom queues, notifications (unread and marked read) and the publishing schedule. All
- * fixtures are removed on exit.
+ * and rendered page, including a status spread over two pages), that a reporter sees only their own
+ * articles, the filters, the row parts and SEO bar, the newsroom queues (the BTV desk queue holds up
+ * to five rows matching its count), notifications (unread, marked read, and still read after the
+ * articles are saved again), "Đánh dấu đã đọc" and the publishing schedule. All fixtures are removed
+ * on exit.
  */
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -215,6 +217,13 @@ try {
 	$assert( 1 === substr_count( (string) strstr( $returned_page, 'class="pgds-list"' ), 'pgds-btn-primary' ), 'only the first row of the list carries the black button' );
 	$assert( ! str_contains( $returned_page, 'pgds-seo' ), 'reporters get no SEO bar' );
 	$pending_page = $request( $editor, 'admin.php?page=pgds-articles&status=pending' )['body'];
+	if ( class_exists( '\The_SEO_Framework\Admin\SEOBar\Builder' ) ) {
+		$bars = substr_count( $pending_page, 'class="pgds-seo" role="img"' );
+		$rows = substr_count( $pending_page, '<article class="pgds-row"' );
+		$assert( $bars === $rows && $rows > 0 && ! preg_match( '/tsf-seo-bar-item[^>]*tabindex/', $pending_page ), sprintf( 'with The SEO Framework every reviewer row carries one SEO bar, without a tab stop per cell (D8): %d bars, %d rows', $bars, $rows ) );
+	} else {
+		$assert( ! str_contains( $pending_page, 'pgds-seo' ), 'without The SEO Framework the rows carry no SEO bar (D8 degrades)' );
+	}
 	$assert( str_contains( $pending_page, 'Hẹn đăng' ) && str_contains( $pending_page, 'Gửi cho Trần Thu Hà' ), 'a pending row shows "Gửi cho" and "Hẹn đăng"' );
 	$assert( str_contains( $pending_page, 'Gửi cho tôi' ) && str_contains( $pending_page, 'id="pgds-filter-author"' ), 'editors get the author filter and "Gửi cho tôi"' );
 	$publish_page = $request( $admin, 'admin.php?page=pgds-articles&status=publish' )['body'];
@@ -262,6 +271,131 @@ try {
 	$assert( str_contains( $pv_home, 'Cần sửa lại' ) && str_contains( $pv_home, 'Ảnh chưa ghi nguồn.' ) && str_contains( $pv_home, 'pgds-dot' ), 'PV Tòa soạn shows the returned article with its reason and the bell dot' );
 	$qtv_home = $request( $admin, 'admin.php?page=pgds-newsroom' )['body'];
 	$assert( str_contains( $qtv_home, 'Chờ xuất bản' ) && str_contains( $qtv_home, 'Hẹn giờ' ) && str_contains( $qtv_home, 'Đã gỡ' ), 'QTV Tòa soạn shows Chờ xuất bản, Hẹn giờ and Đã gỡ' );
+
+	/* "Đánh dấu đã đọc" is always offered, even with nothing unread (mockup). */
+	update_user_meta( $reporter, 'pgds_notifications_read_at', time() + 60 );
+	$read_home = $request( $reporter, 'admin.php?page=pgds-newsroom' )['body'];
+	$assert( str_contains( $read_home, '0 chưa đọc' ) && str_contains( $read_home, 'Đánh dấu đã đọc' ) && str_contains( $read_home, 'name="action" value="pgds_notifications_read"' ), '"Đánh dấu đã đọc" stays in the Thông báo header when nothing is unread' );
+	delete_user_meta( $reporter, 'pgds_notifications_read_at' );
+
+	/* Stable notification times: saving an article again does not make a read notification unread. */
+	$scheduled_at = (string) get_post_meta( $ids['future'], '_pgds_scheduled_at', true );
+	$submitted_at = (string) get_post_meta( $ids['pending'], '_pgds_submitted_at', true );
+	$assert( '' !== $scheduled_at, 'scheduling an article records _pgds_scheduled_at' );
+	$assert( '' !== $submitted_at, 'submitting an article records _pgds_submitted_at' );
+	$stable_keys = array( 'future-' . $ids['future'], 'submitted-' . $ids['pending'] );
+	$keys_before = array_merge( wp_list_pluck( pgds_newsroom_notifications( $reporter ), 'key' ), wp_list_pluck( pgds_newsroom_notifications( $editor ), 'key' ) );
+	$assert( ! array_diff( $stable_keys, $keys_before ), 'the scheduled and submitted notifications exist before the save (got ' . implode( ', ', $keys_before ) . ')' );
+	// Mark everything read now, then save both articles two seconds later (post_modified moves past the mark).
+	foreach ( array( $reporter, $editor ) as $user_id ) {
+		update_user_meta( $user_id, 'pgds_notifications_read_at', time() );
+	}
+	$assert( 0 === (int) apply_filters( 'pgds_unread_notification_count', 0, $reporter ) && 0 === (int) apply_filters( 'pgds_unread_notification_count', 0, $editor ), 'marking read clears the reporter\'s and the editor\'s unread counts' );
+	sleep( 2 );
+	wp_update_post(
+		array(
+			'ID'            => $ids['future'],
+			'post_excerpt'  => 'Sửa lại sau khi đã đọc.',
+			'post_date'     => get_post_field( 'post_date', $ids['future'] ),
+			'post_date_gmt' => get_post_field( 'post_date_gmt', $ids['future'] ),
+		)
+	);
+	wp_update_post(
+		array(
+			'ID'           => $ids['pending'],
+			'post_excerpt' => 'Sửa lại sau khi đã đọc.',
+		)
+	);
+	$assert( 'future' === get_post_status( $ids['future'] ) && 'pending' === get_post_status( $ids['pending'] ), 'the saves keep the scheduled and pending statuses' );
+	$assert( pgds_admin_local_timestamp( get_post_field( 'post_modified', $ids['future'] ) ) > pgds_notifications_read_at( $reporter ), 'the save moves post_modified past the read mark' );
+	$assert( get_post_meta( $ids['future'], '_pgds_scheduled_at', true ) === $scheduled_at && get_post_meta( $ids['pending'], '_pgds_submitted_at', true ) === $submitted_at, 'saving without a status change keeps the recorded event times' );
+	$assert( 0 === (int) apply_filters( 'pgds_unread_notification_count', 0, $reporter ), 'after the save the reporter\'s unread count stays 0' );
+	$assert( 0 === (int) apply_filters( 'pgds_unread_notification_count', 0, $editor ), 'after the save the editor\'s unread count stays 0' );
+	foreach ( array( $reporter, $editor ) as $user_id ) {
+		delete_user_meta( $user_id, 'pgds_notifications_read_at' );
+	}
+
+	/* An article scheduled before the stamps existed (no _pgds_scheduled_at, post_modified = its future
+	   date) gets one fixed time instead of one that follows the clock. */
+	$legacy = $make(
+		'PGDS list legacy future',
+		'future',
+		$reporter,
+		array(
+			'post_date'     => wp_date( 'Y-m-d H:i:s', time() + 4 * DAY_IN_SECONDS ),
+			'post_date_gmt' => gmdate( 'Y-m-d H:i:s', time() + 4 * DAY_IN_SECONDS ),
+		)
+	);
+	delete_post_meta( $legacy, '_pgds_scheduled_at' );
+	$legacy_time = static function () use ( $reporter, $legacy ) {
+		foreach ( pgds_newsroom_notifications( $reporter ) as $item ) {
+			if ( 'future-' . $legacy === $item['key'] ) {
+				return (int) $item['time'];
+			}
+		}
+		return -1;
+	};
+	$first_seen = $legacy_time();
+	sleep( 2 );
+	wp_cache_set_posts_last_changed();
+	$assert( $first_seen > 0 && $first_seen <= time() && $first_seen === $legacy_time(), sprintf( 'a legacy scheduled article keeps one notification time (%d, then %d)', $first_seen, $legacy_time() ) );
+
+	/* BTV "Chờ duyệt, cả ban": up to 5 rows, matching its count, never the editor's own queue. */
+	$colleague = $create_user( 'editor', 'Ngô Đăng Khoa' );
+	$desk      = array();
+	for ( $i = 1; $i <= 6; $i++ ) {
+		$desk[] = $make( 'PGDS desk pending ' . $i, 'pending', $other );
+	}
+	update_post_meta( $desk[0], '_pgds_assignee', $colleague );
+	$mine_extra = array();
+	for ( $i = 1; $i <= 5; $i++ ) {
+		$mine_extra[] = $make( 'PGDS mine pending ' . $i, 'pending', $other );
+		update_post_meta( end( $mine_extra ), '_pgds_assignee', $editor );
+	}
+	wp_set_current_user( $editor );
+	$btv_home = $request( $editor, 'admin.php?page=pgds-newsroom' )['body'];
+	$sections = preg_match_all( '/<section class="pgds-queue[^"]*"><h2>([^<]+)<span>(\d+)<\/span><\/h2>(.*?)<\/section>/s', $btv_home, $qm, PREG_SET_ORDER ) ? $qm : array();
+	$desk_card = null;
+	foreach ( $sections as $section ) {
+		if ( 'Chờ duyệt, cả ban' === trim( $section[1] ) ) {
+			$desk_card = $section;
+		}
+	}
+	$desk_rows  = $desk_card ? substr_count( $desk_card[3], '<li>' ) : -1;
+	$desk_count = $desk_card ? (int) $desk_card[2] : -1;
+	$all_pending   = ( new WP_Query(
+		array(
+			'post_type'      => 'post',
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+		) + pgds_article_status_query_args( 'pending' )
+	) )->posts;
+	$expected_desk = count(
+		array_filter(
+			$all_pending,
+			static fn( $id ) => (int) get_post_meta( $id, '_pgds_assignee', true ) !== $editor
+		)
+	);
+	$assert( $desk_card && $desk_count === $expected_desk && $desk_rows === min( 5, $desk_count ), sprintf( '"Chờ duyệt, cả ban" shows min(5, count) rows: count %d (expected %d), rows %d', $desk_count, $expected_desk, $desk_rows ) );
+	$assert( $desk_card && ! preg_match( '/PGDS mine pending|PGDS list pending</', $desk_card[3] ), '"Chờ duyệt, cả ban" leaves out articles addressed to the editor' );
+	$assert( in_array( $editor, wp_list_pluck( pgds_assignable_reviewers(), 'ID' ), true ) && ! in_array( $admin, wp_list_pluck( pgds_assignable_reviewers(), 'ID' ), true ) && ! array_filter( pgds_assignable_reviewers(), static fn( $u ) => 0 === pgds_sanitize_assignee( $u->ID ) ), 'pgds_assignable_reviewers() lists exactly the users pgds_sanitize_assignee() keeps' );
+	wp_set_current_user( $original_user );
+
+	/* Pagination: 20 rows per page; the count is the total across pages. */
+	$pager = $create_user( 'pgds_reporter', 'Đỗ Khánh Linh' );
+	$paged = array();
+	for ( $i = 1; $i <= 23; $i++ ) {
+		$paged[] = $make( 'PGDS paged draft ' . $i, 'draft', $pager );
+	}
+	wp_set_current_user( $pager );
+	$pager_count = pgds_article_status_counts( $pager )['draft'];
+	$pager_query = new WP_Query( pgds_article_list_query_args( 'draft', $defaults, 'pv', $pager ) );
+	list( $page_one, $declared_one ) = $read_list( $request( $pager, 'admin.php?page=pgds-articles&status=draft' )['body'] );
+	list( $page_two, $declared_two ) = $read_list( $request( $pager, 'admin.php?page=pgds-articles&status=draft&paged=2' )['body'] );
+	$union = array_unique( array_merge( $page_one, $page_two ) );
+	$assert( 23 === $pager_count && 23 === (int) $pager_query->found_posts && 20 === count( $pager_query->posts ), sprintf( 'found_posts equals the count (%d / %d) and page 1 holds min(20, count) rows (%d)', $pager_query->found_posts, $pager_count, count( $pager_query->posts ) ) );
+	$assert( 20 === count( $page_one ) && 3 === count( $page_two ) && 23 === $declared_one && 23 === $declared_two && 23 === count( $union ) && ! array_diff( $paged, $union ), sprintf( 'the two pages hold 20 + 3 distinct rows that add up to the count (%d + %d, declared %d / %d, %d distinct)', count( $page_one ), count( $page_two ), $declared_one, $declared_two, count( $union ) ) );
+	wp_set_current_user( $original_user );
 } catch ( Throwable $exception ) {
 	$assert( false, $exception->getMessage() );
 } finally {
