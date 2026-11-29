@@ -167,8 +167,8 @@
 .pgds-notif__text b { font-weight: 700; }
 .pgds-page .pgds-notif__text a { font-weight: 600; text-decoration: none; }
 .pgds-page .pgds-notif__text a:hover { text-decoration: underline; }
-/* A title the user cannot open (a reporter's scheduled article) keeps the link's weight. */
-.pgds-notif__text .pgds-plain-title { font-weight: 600; }
+/* A title the user cannot open (a reporter's scheduled article) keeps the link's weight and colour, read or unread. */
+.pgds-notif__text .pgds-plain-title { font-weight: 600; color: var(--pgds-n-900); }
 .pgds-upcoming .pgds-plain-title { font-weight: 500; }
 .pgds-notif__time { display: block; color: var(--pgds-n-500); font-size: var(--pgds-fs-sm); margin-top: 2px; }
 .pgds-notif__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--pgds-destructive); margin-top: 8px; }
