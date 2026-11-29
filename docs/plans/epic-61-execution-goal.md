@@ -18,7 +18,7 @@ NGUỒN SỰ THẬT (đọc trên branch dev, không tự suy ra khác):
 - Rà soát rủi ro: docs/plans/admin-cms-migration-audit.md (mục 0 ghi rủi ro nào còn hiệu lực)
 - Design system: DESIGN.md, PRODUCT.md, .impeccable/design.json
 - Mockup: docs/mockups/cms-admin/index.html (route và vai trò ghi trong từng issue). Màn hình PGDS tự dựng phải GIỐNG mockup, không chỉ tham khảo.
-- Guard giao diện: docs/plans/cms-visual-parity.md (ma trận màn hình S1–S11, checklist, giá trị đo, khác biệt được phép A1–A7)
+- Guard giao diện: docs/plans/cms-visual-parity.md (ma trận màn hình S1–S11, checklist, giá trị đo, khác biệt được phép mục 4 của guard)
 - Từng sub-issue: "Việc cần làm", "Xong khi", "Kiểm chứng", "Artifacts"
 
 BRANCH:
@@ -39,7 +39,7 @@ QUY TRÌNH CHO MỖI SUB-ISSUE:
 4. Kiểm chứng giao diện bằng Codex browser use (brief gửi Codex gồm: URL local, tài khoản, các bước của "Xong khi", route mockup cần so):
    - Tạo 3 tài khoản thử bằng WP-CLI trong container: pv_test (pgds_reporter), btv_test (editor), qtv_test (administrator). Mật khẩu chỉ nằm trong container, không commit.
    - Codex đi từng luồng theo từng vai trò, chụp ảnh 1440x900 và 390x844, trả pass/fail từng bước. Fail thì Kiro sửa rồi gửi Codex kiểm lại; không tự đánh dấu xong.
-   - Với #64, #65, #66 (chỉ S11), #67: brief phải có phần "Đối chiếu mockup" theo docs/plans/cms-visual-parity.md cho đúng các dòng S của phase đó: Codex chụp mockup và màn hình thật cạnh nhau ở cả hai viewport, đi checklist, đo giá trị ở mục 5, chạy impeccable detect --cdp nếu được, và trả bảng Đối chiếu mockup. Khác biệt không có trong A1–A7 là FAIL. Kiro không tự thêm khác biệt được phép: hỏi người dùng.
+   - Với #64, #65, #66 (chỉ S11), #67: brief phải có phần "Đối chiếu mockup" theo docs/plans/cms-visual-parity.md cho đúng các dòng S của phase đó: Codex chụp mockup và màn hình thật cạnh nhau ở cả hai viewport, đi checklist, đo giá trị ở mục 5, chạy impeccable detect --cdp nếu được, và trả bảng Đối chiếu mockup. Khác biệt không có trong mục 4 của guard là FAIL. Kiro không tự thêm khác biệt được phép: hỏi người dùng.
    - #64 thêm tools/tests/admin-design-tokens-regression.php (mục 6 của guard); phase sau cập nhật test này khi thêm token hoặc CSS.
 5. semantic_reviewer review diff; sửa phát hiện nghiêm trọng. validation kiểm PR so với issue.
 6. Mở PR vào `dev`: tiêu đề `feat(pgds): ...` theo .github/pull_request_template.md, ghi "Closes #<số>", đính kèm bằng chứng (lệnh test + kết quả, ảnh Codex theo vai trò). CI phải xanh.
