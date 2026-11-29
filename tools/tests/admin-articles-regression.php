@@ -230,8 +230,7 @@ try {
 	$assert( str_contains( $publish_page, 'pgds-prog is-ok' ) && str_contains( $publish_page, 'Hoàn tất' ), 'a published row shows the green finished progress' );
 	$ready_page = $request( $admin, 'admin.php?page=pgds-articles&status=ready' )['body'];
 	$assert( str_contains( $ready_page, 'Xuất bản…' ) && str_contains( $ready_page, 'Duyệt bởi Trần Thu Hà' ), 'QTV sees "Xuất bản…" and "Duyệt bởi" on approved articles' );
-	// The topbar's language switch posts to admin-post.php on every screen; only the list body counts here.
-	$list_pages = (string) preg_replace( '#<form class="pgds-locale".*?</form>#s', '', $pending_page . $ready_page . $publish_page );
+	$list_pages = $pending_page . $ready_page . $publish_page;
 	$assert( ! str_contains( $list_pages, 'admin-post.php' ) && ! preg_match( '/>(Trả bài…|Gỡ bài…|Duyệt)</u', $list_pages ), 'list rows carry one open link only; Duyệt, Trả bài and Gỡ bài live in the meta box (decision for #65)' );
 
 	/* Pager: prev/next buttons around the page numbers. */

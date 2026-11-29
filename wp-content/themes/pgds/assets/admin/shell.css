@@ -103,7 +103,8 @@ body.pgds-shell:not(.block-editor-page) #wpcontent { padding-left: 0; }
 body.pgds-shell:not(.block-editor-page) #wpbody-content > .wrap,
 body.pgds-shell:not(.block-editor-page) #wpbody-content > .notice,
 body.pgds-shell:not(.block-editor-page) #wpbody-content > div.updated,
-body.pgds-shell:not(.block-editor-page) #wpbody-content > div.error { margin-left: 40px; margin-right: 40px; }
+body.pgds-shell:not(.block-editor-page) #wpbody-content > div.error,
+body.pgds-shell:not(.block-editor-page) #wpbody-content > .update-nag { margin-left: 40px; margin-right: 40px; }
 .pgds-i { flex: none; vertical-align: middle; }
 /* PGDS admin notices: a neutral banner, no hue (Meaning-Only Colour Rule). */
 body.pgds-shell .notice.pgds-notice {
@@ -123,6 +124,44 @@ body.pgds-shell .notice.pgds-notice p { margin: 0; padding: 0; font-size: var(--
 body.pgds-shell .notice.pgds-notice strong { font-weight: 600; color: var(--pgds-n-900); }
 body.pgds-shell .notice.pgds-notice a { color: var(--pgds-n-900); text-decoration: underline; text-underline-offset: 3px; }
 body.pgds-shell .notice.pgds-notice a:hover { color: var(--pgds-n-700); }
+/* WordPress and plugin notices (updates, SMTP, meta box info) as the same neutral banner; errors as the
+   danger banner. No amber, no blue: the WordPress left accent bar and link colour are replaced. */
+body.pgds-shell :is(.notice, .update-nag, div.updated, div.error):not(.pgds-notice) {
+	display: block;
+	box-sizing: border-box;
+	margin-top: 16px;
+	margin-bottom: 16px;
+	padding: 12px 14px;
+	border: 1px solid var(--pgds-n-200);
+	border-radius: var(--pgds-r-md);
+	background: var(--pgds-n-50);
+	box-shadow: none;
+	color: var(--pgds-n-800);
+	font-family: var(--pgds-font);
+	font-size: var(--pgds-fs-sm);
+	line-height: 1.43;
+	text-align: left;
+}
+body.pgds-shell :is(.notice, .update-nag, div.updated, div.error).is-dismissible:not(.pgds-notice) { position: relative; padding-right: 44px; }
+body.pgds-shell :is(.notice, .update-nag, div.updated, div.error):not(.pgds-notice) p { margin: 0; padding: 0; font-size: var(--pgds-fs-sm); line-height: 1.43; color: inherit; }
+body.pgds-shell :is(.notice, .update-nag, div.updated, div.error):not(.pgds-notice) p + p { margin-top: 6px; }
+body.pgds-shell :is(.notice, .update-nag, div.updated, div.error):not(.pgds-notice) strong { font-weight: 600; color: var(--pgds-n-900); }
+body.pgds-shell :is(.notice, .update-nag, div.updated, div.error):not(.pgds-notice) a:not(.button) { color: var(--pgds-n-900); text-decoration: underline; text-underline-offset: 3px; }
+body.pgds-shell :is(.notice, .update-nag, div.updated, div.error):not(.pgds-notice) a:not(.button):hover { color: var(--pgds-n-700); }
+body.pgds-shell :is(.notice, .update-nag, div.updated, div.error):not(.pgds-notice) a:focus { box-shadow: var(--pgds-focus-ring); outline: none; border-radius: 2px; }
+body.pgds-shell :is(.notice-error, div.error):not(.pgds-notice) {
+	border-color: var(--pgds-destructive-200);
+	background: var(--pgds-destructive-50);
+	color: var(--pgds-destructive-700);
+}
+body.pgds-shell :is(.notice-error, div.error):not(.pgds-notice) :is(strong, a:not(.button), a:not(.button):hover) { color: var(--pgds-destructive-700); }
+/* Dismiss button: still core's button and handler, only recoloured. */
+body.pgds-shell :is(.notice, .update-nag, div.updated, div.error) .notice-dismiss { top: 50%; right: 6px; margin-top: -18px; padding: 8px; border-radius: var(--pgds-r-sm); }
+body.pgds-shell :is(.notice, .update-nag, div.updated, div.error) .notice-dismiss::before { color: var(--pgds-n-500); }
+body.pgds-shell :is(.notice, .update-nag, div.updated, div.error) .notice-dismiss:is(:hover, :active, :focus)::before { color: var(--pgds-n-900); }
+body.pgds-shell :is(.notice, .update-nag, div.updated, div.error) .notice-dismiss:focus { box-shadow: var(--pgds-focus-ring); outline: none; }
+/* The profile's interface-language row: the CMS is Vietnamese only (A11). */
+body.pgds-shell tr.user-language-wrap { display: none; }
 .pgds-muted { color: var(--pgds-n-500); }
 .pgds-grow { flex: 1; }
 
@@ -326,28 +365,6 @@ body.pgds-shell #adminmenuwrap .pgds-me { display: flex; align-items: center; ga
 .pgds-me__text { display: grid; min-width: 0; }
 .pgds-me__name { font-size: var(--pgds-fs-sm); font-weight: 600; line-height: 1.2; color: var(--pgds-n-900); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pgds-me__role { font-size: var(--pgds-fs-xs); line-height: 1.43; color: var(--pgds-n-500); }
-/* Interface language switch in the topbar, in place of the bell (A11): a 36px VI / EN segmented control.
-   Pressed segment near-black. */
-.pgds-locale { display: inline-flex; flex: none; gap: 2px; height: 36px; margin: 0; padding: 2px; box-sizing: border-box; border: 1px solid var(--pgds-n-200); border-radius: var(--pgds-r-md); background: var(--pgds-n-0); }
-body.pgds-shell .pgds-locale .pgds-locale__opt {
-	flex: none;
-	min-width: 36px;
-	height: 30px;
-	margin: 0;
-	padding: 0 8px;
-	border: 0;
-	border-radius: var(--pgds-r-sm);
-	background: transparent;
-	color: var(--pgds-n-500);
-	font: 600 var(--pgds-fs-xs) / 30px var(--pgds-font);
-	white-space: nowrap;
-	cursor: pointer;
-	box-shadow: none;
-	transition: background var(--pgds-dur) var(--pgds-ease), color var(--pgds-dur) var(--pgds-ease);
-}
-body.pgds-shell .pgds-locale .pgds-locale__opt:hover { background: var(--pgds-n-100); color: var(--pgds-n-900); }
-body.pgds-shell .pgds-locale .pgds-locale__opt[aria-pressed="true"] { background: var(--pgds-primary); color: var(--pgds-on-primary); cursor: default; }
-body.pgds-shell .pgds-locale .pgds-locale__opt:focus-visible { box-shadow: var(--pgds-focus-ring); outline: none; }
 
 /* ---------- Topbar ---------- */
 .pgds-topbar {

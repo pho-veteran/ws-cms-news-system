@@ -280,7 +280,7 @@ try {
 	$tech = $tech_of( 'index.php' );
 	$assert( $tech['current'] && ! $tech['open'], 'QTV on the native Dashboard: Kỹ thuật is current, its sub-menu stays closed' );
 
-	/* The account block sits after the scrolling list, with the language switch. */
+	/* The account block sits after the scrolling list. */
 	$response = $request( $editor, 'admin.php?page=pgds-newsroom' );
 	$html     = is_wp_error( $response ) ? '' : (string) wp_remote_retrieve_body( $response );
 	$dom      = new DOMDocument();
@@ -291,71 +291,75 @@ try {
 	$xpath = new DOMXPath( $dom );
 	$assert( 0 === $xpath->query( '//ul[@id="adminmenu"]//*[contains(concat(" ", normalize-space(@class), " "), " pgds-me ")]' )->length, 'the account block is not inside the scrolling menu list' );
 	$assert( 1 === $xpath->query( '//div[@id="adminmenuwrap"]/ul[@id="adminmenu"]/following-sibling::div[contains(concat(" ", normalize-space(@class), " "), " pgds-me ")]' )->length, 'the account block follows #adminmenu inside #adminmenuwrap' );
-	$assert( 0 === $xpath->query( '//div[@id="adminmenuwrap"]//form[contains(@class,"pgds-locale")]' )->length && 0 === $xpath->query( '//*[contains(concat(" ", normalize-space(@class), " "), " pgds-bell ")]' )->length, 'the sidebar holds no language switch and the topbar no bell' );
-	$form = $xpath->query( '//header[contains(@class,"pgds-topbar")]/form[contains(@class,"pgds-locale")]' )->item( 0 );
-	$assert( $form && str_contains( $form->getAttribute( 'action' ), 'admin-post.php' ) && 1 === $xpath->query( './/input[@name="action"][@value="pgds_set_locale"]', $form )->length && 1 === $xpath->query( './/input[@name="_wpnonce"]', $form )->length, 'the topbar holds the language form (admin-post, action, nonce)' );
-	$buttons = $form ? $xpath->query( './/button[@name="pgds_locale"]', $form ) : array();
-	$values  = array();
-	foreach ( $buttons as $button ) {
-		$values[ $button->getAttribute( 'value' ) ] = trim( $button->textContent ) . '/' . $button->getAttribute( 'aria-label' ) . '/' . $button->getAttribute( 'aria-pressed' );
-	}
-	$assert( array( '' => 'VI/Tiếng Việt/true', 'en_US' => 'EN/English/false' ) === $values, 'switch: VI (Tiếng Việt, site default, pressed) and EN (English) (got ' . wp_json_encode( $values ) . ')' );
+	$assert( 0 === $xpath->query( '//form[contains(@class,"pgds-locale")]' )->length && 0 === $xpath->query( '//*[contains(concat(" ", normalize-space(@class), " "), " pgds-bell ")]' )->length, 'no language switch anywhere and no bell in the topbar (A11)' );
 
-	/* Language switch handler: nonce, user meta, redirect. */
+	/* Vietnamese-only CMS (A11): no switch handler; admin, editor REST and login run in Vietnamese. */
+	$assert( ! function_exists( 'pgds_handle_set_locale' ) && ! has_action( 'admin_post_pgds_set_locale' ), 'the VI / EN handler is gone' );
+	$assert( 99 === has_filter( 'determine_locale', 'pgds_admin_determine_locale' ), 'determine_locale is filtered' );
 	$locale_user = $create_user( 'pgds_reporter' );
+	update_user_meta( $locale_user, 'locale', 'en_US' );
+	$saved_uri = $_SERVER['REQUEST_URI'] ?? null;
+	$saved_now = $GLOBALS['pagenow'] ?? null;
+	$_SERVER['REQUEST_URI'] = '/';
+	$assert( 'en_US' === pgds_admin_determine_locale( 'en_US' ) && 'en_US' === get_user_meta( $locale_user, 'locale', true ), 'the public site keeps its own language (no filter outside the CMS)' );
+	$_SERVER['REQUEST_URI'] = '/wp-json/wp/v2/posts/1?_locale=user';
+	$assert( 'en_US' === pgds_admin_determine_locale( 'en_US' ), 'a logged-out REST request keeps the site language' );
 	wp_set_current_user( $locale_user );
-	$nonce = wp_create_nonce( 'pgds_set_locale' );
-	$back  = admin_url( 'themes.php?foo=1' );
-	$bad   = pgds_shell_apply_locale_request( array( '_wpnonce' => 'nope', 'pgds_locale' => 'en_US', 'redirect_to' => $back ), $locale_user );
-	$assert( is_wp_error( $bad ) && 403 === ( $bad->get_error_data()['status'] ?? 0 ) && '' === get_user_meta( $locale_user, 'locale', true ), 'a bad nonce is refused (403) and the locale is unchanged' );
-	$done = pgds_shell_apply_locale_request( array( '_wpnonce' => $nonce, 'pgds_locale' => 'en_US', 'redirect_to' => $back ), $locale_user );
-	$assert( $back === $done && 'en_US' === get_user_meta( $locale_user, 'locale', true ), 'English sets the user locale to en_US and returns to the same screen' );
-	$assert( 'en_US' === get_user_locale( $locale_user ), 'WordPress reads en_US as that user\'s locale' );
-	$done = pgds_shell_apply_locale_request( array( '_wpnonce' => $nonce, 'pgds_locale' => '', 'redirect_to' => '/wp-admin/upload.php' ), $locale_user );
-	$assert( '/wp-admin/upload.php' === $done && '' === get_user_meta( $locale_user, 'locale', true ), 'Tiếng Việt resets the user locale to the site default' );
-	$odd = pgds_shell_apply_locale_request( array( '_wpnonce' => $nonce, 'pgds_locale' => 'fr_FR' ), $locale_user );
-	$assert( is_wp_error( $odd ) && 400 === ( $odd->get_error_data()['status'] ?? 0 ), 'only "" and en_US are accepted' );
-	$away = pgds_shell_apply_locale_request( array( '_wpnonce' => $nonce, 'pgds_locale' => '', 'redirect_to' => 'https://evil.example/x' ), $locale_user );
-	$assert( admin_url( 'admin.php?page=pgds-newsroom' ) === $away, 'a foreign redirect falls back to Tòa soạn' );
-	$assert( has_action( 'admin_post_pgds_set_locale', 'pgds_handle_set_locale' ) && ! has_action( 'admin_post_nopriv_pgds_set_locale' ), 'the handler is registered for logged-in users only' );
+	$assert( 'vi' === pgds_admin_determine_locale( 'en_US' ) && 'vi' === get_user_locale( $locale_user ), 'a logged-in REST request (the editor) is Vietnamese, the stored en_US is ignored' );
+	$_SERVER['REQUEST_URI'] = '/index.php?rest_route=/wp/v2/types';
+	$_GET['rest_route']     = '/wp/v2/types';
+	$assert( 'vi' === pgds_admin_determine_locale( 'en_US' ), 'plain-permalink REST (?rest_route=) is Vietnamese too' );
+	unset( $_GET['rest_route'] );
+	$_SERVER['REQUEST_URI'] = '/';
+	$assert( 'en_US' === pgds_admin_determine_locale( 'en_US' ), 'a logged-in front-end page view keeps the site language' );
+	pgds_admin_locale_clear_user_meta();
+	wp_cache_delete( $locale_user, 'user_meta' );
+	$assert( '' === get_user_meta( $locale_user, 'locale', true ), 'admin_init drops the current user\'s stored language' );
+	$meta = pgds_admin_locale_user_meta_on_save( array( 'locale' => 'en_US', 'nickname' => 'x' ) );
+	$assert( '' === $meta['locale'] && 'x' === $meta['nickname'], 'saving the profile cannot store a language again' );
+	wp_set_current_user( $original_user );
+	$GLOBALS['pagenow'] = 'wp-login.php';
+	$assert( 'vi' === pgds_admin_determine_locale( 'en_US' ) && false === apply_filters( 'login_display_language_dropdown', true ), 'the login screen is Vietnamese and has no language picker' );
+	$GLOBALS['pagenow'] = $saved_now;
+	if ( null === $saved_uri ) {
+		unset( $_SERVER['REQUEST_URI'] );
+	} else {
+		$_SERVER['REQUEST_URI'] = $saved_uri;
+	}
+
+	// Missing core pack: QTV gets the PGDS notice on PGDS screens only.
+	global $plugin_page;
+	$saved_page  = $plugin_page;
+	$no_vi       = static fn( $languages ) => array_values( array_diff( (array) $languages, array( 'vi' ) ) );
+	$notice_html = static function () {
+		ob_start();
+		pgds_admin_locale_pack_notice();
+		return (string) ob_get_clean();
+	};
+	add_filter( 'get_available_languages', $no_vi );
+	wp_set_current_user( $admin );
+	$plugin_page = 'pgds-newsroom'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+	$assert( str_contains( $notice_html(), 'Chưa cài gói tiếng Việt của WordPress. Vào Kỹ thuật › Cài đặt › Tổng quát, chọn Ngôn ngữ của trang: Tiếng Việt, rồi Lưu.' ), 'QTV: missing vi pack → PGDS notice on Tòa soạn' );
+	$plugin_page = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+	$assert( '' === $notice_html(), 'the notice stays off native screens' );
+	$plugin_page = 'pgds-newsroom'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+	wp_set_current_user( $reporter );
+	$assert( '' === $notice_html(), 'PV never gets the language-pack notice' );
+	remove_filter( 'get_available_languages', $no_vi );
+	wp_set_current_user( $admin );
+	$assert( ! in_array( 'vi', get_available_languages(), true ) || '' === $notice_html(), 'with the pack installed there is no notice' );
+	$plugin_page = $saved_page; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 	wp_set_current_user( $original_user );
 
-	// Over HTTP: a session-bound nonce switches and redirects; a missing nonce answers 403.
-	$expire    = time() + HOUR_IN_SECONDS;
-	$token     = WP_Session_Tokens::get_instance( $locale_user )->create( $expire );
-	$logged_in = wp_generate_auth_cookie( $locale_user, $expire, 'logged_in', $token );
-	$cookie    = AUTH_COOKIE . '=' . rawurlencode( wp_generate_auth_cookie( $locale_user, $expire, 'auth', $token ) ) . '; ' . LOGGED_IN_COOKIE . '=' . rawurlencode( $logged_in );
-	$saved     = $_COOKIE[ LOGGED_IN_COOKIE ] ?? null;
-	$_COOKIE[ LOGGED_IN_COOKIE ] = $logged_in;
-	wp_set_current_user( $locale_user );
-	$http_nonce = wp_create_nonce( 'pgds_set_locale' );
-	wp_set_current_user( $original_user );
-	if ( null === $saved ) {
-		unset( $_COOKIE[ LOGGED_IN_COOKIE ] );
-	} else {
-		$_COOKIE[ LOGGED_IN_COOKIE ] = $saved;
-	}
-	$post = static function ( array $body ) use ( $origin, $host, $cookie ) {
-		return wp_remote_post(
-			$origin . '/wp-admin/admin-post.php',
-			array(
-				'headers'     => array(
-					'Host'   => $host,
-					'Cookie' => $cookie,
-				),
-				'body'        => $body,
-				'redirection' => 0,
-				'timeout'     => 30,
-			)
-		);
-	};
-	$response = $post( array( 'action' => 'pgds_set_locale', 'pgds_locale' => 'en_US', 'redirect_to' => '/wp-admin/admin.php?page=pgds-articles' ) );
-	$assert( 403 === (int) wp_remote_retrieve_response_code( $response ) && '' === get_user_meta( $locale_user, 'locale', true ), 'HTTP: no nonce → 403, locale unchanged' );
-	$response = $post( array( 'action' => 'pgds_set_locale', '_wpnonce' => $http_nonce, 'pgds_locale' => 'en_US', 'redirect_to' => '/wp-admin/admin.php?page=pgds-articles' ) );
+	// Over HTTP with a stored English choice: the admin is Vietnamese and the choice is dropped.
+	update_user_meta( $locale_user, 'locale', 'en_US' );
+	$response = $request( $locale_user, 'admin.php?page=pgds-newsroom' );
+	$body     = is_wp_error( $response ) ? '' : (string) wp_remote_retrieve_body( $response );
 	wp_cache_delete( $locale_user, 'user_meta' );
-	$location = (string) wp_remote_retrieve_header( $response, 'location' );
-	$assert( 302 === (int) wp_remote_retrieve_response_code( $response ) && str_ends_with( $location, '/wp-admin/admin.php?page=pgds-articles' ) && 'en_US' === get_user_meta( $locale_user, 'locale', true ), 'HTTP: valid nonce → 302 back to the same screen, locale en_US (got ' . wp_remote_retrieve_response_code( $response ) . ' ' . $location . ')' );
-	WP_Session_Tokens::get_instance( $locale_user )->destroy_all();
+	$assert( 1 === preg_match( '/<html[^>]*\blang="vi"/', $body ) && '' === get_user_meta( $locale_user, 'locale', true ), 'HTTP Tòa soạn: <html lang="vi"> and the stored en_US is deleted' );
+	if ( in_array( 'vi', get_available_languages(), true ) ) {
+		$assert( str_contains( $body, 'Đăng xuất' ) && ! str_contains( $body, '>Log Out<' ), 'HTTP Tòa soạn shows Vietnamese core strings (Đăng xuất)' );
+	}
 
 	/* Route decisions. */
 	$cases = array(
@@ -440,7 +444,8 @@ try {
 	$response = $request( $reporter, 'admin.php?page=pgds-newsroom' );
 	$html     = is_wp_error( $response ) ? '' : wp_remote_retrieve_body( $response );
 	$assert( str_contains( $html, 'class="pgds-topbar"' ) && str_contains( $html, 'aria-controls="adminmenuwrap"' ) && str_contains( $html, 'aria-expanded="false"' ), 'the topbar renders with a drawer button carrying aria-controls and aria-expanded' );
-	$assert( str_contains( $html, 'class="pgds-locale"' ) && ! str_contains( $html, 'pgds-bell' ) && str_contains( $html, 'Viết bài' ), 'the topbar has the VI / EN switch (no bell) and the "Viết bài" button' );
+	$assert( ! str_contains( $html, 'pgds-locale' ) && ! str_contains( $html, 'pgds_set_locale' ) && ! str_contains( $html, 'pgds-bell' ) && str_contains( $html, 'Viết bài' ), 'the topbar has no language switch and no bell, and has the "Viết bài" button (A11)' );
+	$assert( preg_match( '/<html[^>]*\blang="vi"/', $html ) === 1, 'HTTP: the admin page is served in Vietnamese (<html lang="vi">)' );
 	$assert( ! str_contains( $html, 'update-nag' ), 'PV sees no update nag' );
 } catch ( Throwable $exception ) {
 	$assert( false, $exception->getMessage() );
