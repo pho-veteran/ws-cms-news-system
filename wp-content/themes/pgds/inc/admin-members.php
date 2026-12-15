@@ -331,42 +331,6 @@ function pgds_member_initials( $name ) {
 	return $short;
 }
 
-/**
- * "Hoạt động gần nhất" in the words of the mockup.
- *
- * @param int $timestamp Last sign-in (Unix time), 0 when never.
- * @return string
- */
-function pgds_member_last_seen( $timestamp ) {
-	$timestamp = (int) $timestamp;
-	if ( ! $timestamp ) {
-		return 'Chưa đăng nhập';
-	}
-	$diff  = time() - $timestamp;
-	$today = wp_date( 'Y-m-d' );
-	$day   = wp_date( 'Y-m-d', $timestamp );
-	if ( $diff < 2 * MINUTE_IN_SECONDS ) {
-		return 'Vừa xong';
-	}
-	if ( $diff < HOUR_IN_SECONDS ) {
-		return sprintf( '%d phút trước', (int) floor( $diff / MINUTE_IN_SECONDS ) );
-	}
-	if ( $day === $today ) {
-		return 'Hôm nay ' . wp_date( 'H:i', $timestamp );
-	}
-	if ( wp_date( 'Y-m-d', time() - DAY_IN_SECONDS ) === $day ) {
-		return 'Hôm qua';
-	}
-	if ( $diff < MONTH_IN_SECONDS ) {
-		return sprintf( '%d ngày trước', max( 2, (int) floor( $diff / DAY_IN_SECONDS ) ) );
-	}
-	if ( $diff < YEAR_IN_SECONDS ) {
-		return sprintf( '%d tháng trước', max( 1, (int) floor( $diff / MONTH_IN_SECONDS ) ) );
-	}
-
-	return wp_date( 'd/m/Y', $timestamp );
-}
-
 /* ===========================================================================
  * Locked accounts cannot sign in; sign-ins are recorded.
  * ======================================================================== */
@@ -467,7 +431,7 @@ function pgds_member_refuse_locked_password_reset( $errors, $user ) {
 add_action( 'validate_password_reset', 'pgds_member_refuse_locked_password_reset', 10, 2 );
 
 /**
- * Record the sign-in time shown as "Hoạt động gần nhất".
+ * Record the last sign-in time.
  *
  * @param string  $login Login name.
  * @param WP_User $user  User.
@@ -812,8 +776,6 @@ function pgds_render_member_row( WP_User $user ) {
 			</form>
 		</td>
 		<td data-label="Nhóm / lớp"><?php echo esc_html( '' !== $group ? $group : '—' ); ?></td>
-		<td data-label="Số bài"><?php echo esc_html( number_format_i18n( (int) count_user_posts( $user->ID, 'post' ) ) ); ?></td>
-		<td data-label="Hoạt động gần nhất"><?php echo esc_html( pgds_member_last_seen( (int) get_user_meta( $user->ID, '_pgds_last_login', true ) ) ); ?></td>
 		<td><?php echo $locked ? '<span class="pgds-pill pgds-st-unpublished">Đã khóa</span>' : '<span class="pgds-pill pgds-st-publish">Đang hoạt động</span>'; ?></td>
 		<td>
 			<div class="pgds-row-actions">
@@ -1018,7 +980,7 @@ function pgds_render_members_page() {
 
 		<div class="pgds-tbl-wrap">
 			<table class="pgds-tbl">
-				<thead><tr><th>Thành viên</th><th>Vai trò</th><th>Nhóm / lớp</th><th>Số bài</th><th>Hoạt động gần nhất</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+				<thead><tr><th>Thành viên</th><th>Vai trò</th><th>Nhóm / lớp</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
 				<tbody>
 					<?php
 					foreach ( $users as $user ) {

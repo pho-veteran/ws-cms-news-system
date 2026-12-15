@@ -171,8 +171,11 @@ try {
 	$code     = is_wp_error( $response ) ? 0 : (int) wp_remote_retrieve_response_code( $response );
 	$assert( 200 === $code && str_contains( $html, 'class="pgds-tbl"' ), sprintf( 'QTV opens Thành viên with the members table (HTTP %d)', $code ) );
 	$assert( str_contains( $html, esc_html( get_userdata( $target )->user_email ) ), 'the table lists the accounts with their email' );
-	foreach ( array( 'Thành viên', 'Vai trò', 'Nhóm / lớp', 'Số bài', 'Hoạt động gần nhất', 'Trạng thái', 'Thao tác' ) as $heading ) {
+	foreach ( array( 'Thành viên', 'Vai trò', 'Nhóm / lớp', 'Trạng thái', 'Thao tác' ) as $heading ) {
 		$assert( str_contains( $html, '<th>' . $heading . '</th>' ), 'the table has the column "' . $heading . '"' );
+	}
+	foreach ( array( 'Số bài', 'Hoạt động gần nhất' ) as $heading ) {
+		$assert( ! str_contains( $html, '<th>' . $heading . '</th>' ) && ! str_contains( $html, 'data-label="' . $heading . '"' ), 'the table and mobile cards omit "' . $heading . '"' );
 	}
 	$assert( str_contains( $html, 'Thêm thành viên' ) && str_contains( $html, 'id="pgds-member-drawer"' ), 'QTV has "Thêm thành viên" and the member drawer' );
 	$assert( str_contains( $html, 'Đặt lại MK' ) && str_contains( $html, 'Khóa</button>' ), 'rows carry "Đặt lại MK" and "Khóa"' );
@@ -458,7 +461,6 @@ try {
 	/* ---------- Last sign-in ---------- */
 	pgds_member_record_login( $login, get_userdata( $target ) );
 	$assert( abs( time() - (int) get_user_meta( $target, '_pgds_last_login', true ) ) < 5, 'signing in records the time' );
-	$assert( 'Vừa xong' === pgds_member_last_seen( time() ) && 'Chưa đăng nhập' === pgds_member_last_seen( 0 ) && '3 ngày trước' === pgds_member_last_seen( time() - 3 * DAY_IN_SECONDS - HOUR_IN_SECONDS ), '"Hoạt động gần nhất" reads like the mockup' );
 
 	/* ---------- QTV through the action handlers (what members.js and the plain forms post) ---------- */
 	wp_set_current_user( $admin );
