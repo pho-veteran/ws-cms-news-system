@@ -30,7 +30,7 @@ function pgds_footer_contact_defaults() {
 	return array(
 		'pgds_editor_name'        => 'Tổng biên tập: Gia Thanh Mai',
 		'pgds_deputy_editor_name' => 'Vũ Ngọc Hà',
-		'pgds_contact_address'    => 'Học viện Báo chí và Tuyên truyền, 36 Xuân Thuỷ, Cầu Giấy, Hà Nội',
+		'pgds_contact_address'    => 'Học viện Báo chí và Tuyên truyền, 36 Xuân Thủy, phường Nghĩa Đô, Hà Nội',
 		'pgds_contact_phone'      => '036 838 2604',
 		'pgds_contact_email'      => 'toasoan@phatgiaovadoisong.vn',
 	);
